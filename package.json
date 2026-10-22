@@ -1,0 +1,9 @@
+{
+    "name": "int-remocao-pedido",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node --test tests/Frontend/*.test.mjs",
+        "test:api-client": "node --test tests/Frontend/*.test.mjs"
+    }
+}
