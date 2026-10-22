@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\EntityLookupController;
 use App\Http\Controllers\PublicRequestController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,9 @@ Route::post('/public/requests', [PublicRequestController::class, 'store'])
     ->name('api.public.requests.store');
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    Route::post('/entities/search', EntityLookupController::class)
+        ->middleware('throttle:30,1')
+        ->name('api.entities.search');
     Route::get('/app/bootstrap', [ApplicationController::class, 'bootstrap']);
     Route::get('/app/revision', [ApplicationController::class, 'revision']);
     Route::patch('/app/settings', [ApplicationController::class, 'configure']);
