@@ -1,0 +1,27 @@
+name: int-remocao-pedido
+
+services:
+  api:
+    container_name: int_remocao_pedido
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-42922}:80"
+    env_file:
+      - ../.env
+    volumes:
+      - ..:/var/www/html
+      - api-vendor:/var/www/html/vendor
+      - api-storage:/var/www/html/storage
+    networks:
+      - cmf-local
+
+volumes:
+  api-vendor:
+  api-storage:
+
+networks:
+  cmf-local:
+    external: true
