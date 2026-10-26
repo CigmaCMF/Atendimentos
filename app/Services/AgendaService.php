@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Appointment;
+use App\Models\AppointmentEvent;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -14,9 +17,16 @@ class AgendaService
 
     public function query(): Builder
     {
-        return DB::table('appointments as a')
-            ->leftJoin('service_requests as r', 'r.id', '=', 'a.service_request_id')->leftJoin('users as editor', 'editor.id', '=', 'a.edit_owner_user_id')
-            ->whereNull('a.deleted_at')->whereNotNull('a.record_key')
+        return $this->activeAppointments()
+            ->leftJoin('service_requests as r', 'r.id', '=', 'a.service_request_id')
+            ->leftJoin('users as creator', 'creator.id', '=', 'a.created_by_user_id')
+            ->leftJoin('appointment_edit_locks as lease', 'lease.appointment_id', '=', 'a.id')
+            ->leftJoin('users as editor', 'editor.id', '=', 'lease.user_id');
+    }
+
+    private function activeAppointments(): Builder
+    {
+        return DB::table('appointments as a')->whereNull('a.deleted_at')
             ->where(function (Builder $query) {
                 $query->whereNull('a.hold_expires_at')->orWhere('a.hold_expires_at', '>', now());
             });
@@ -24,21 +34,31 @@ class AgendaService
 
     public function rows(Builder $query, bool $detail = true): array
     {
-        $columns = $detail ? ['a.*'] : array_map(fn (string $column): string => 'a.'.$column, ['record_key', 'service_date', 'starts_at', 'ends_at', 'reference_code', 'outcome', 'operator_login', 'registered_at', 'hold_expires_at', 'session_key', 'group_key', 'is_bank', 'exception_reason', 'updated_at', 'created_at', 'row_version', 'source_reference', 'edit_expires_at', 'edit_session_key', 'edit_owner_user_id']);
-        array_push($columns, 'r.applicant_name as display_name', 'r.row_version as request_version', 'editor.name as editor_name');
+        $columns = $detail ? ['a.*'] : array_map(fn (string $column): string => 'a.'.$column, ['id', 'public_id', 'service_date', 'starts_at', 'ends_at', 'hold_expires_at', 'session_key', 'booking_group_id', 'is_bank', 'exception_reason', 'updated_at', 'created_at', 'row_version', 'imported_from_access', 'registered_at']);
+        array_push($columns, 'r.applicant_name as display_name', 'r.row_version as request_version', 'editor.name as editor_name',
+            DB::raw("COALESCE(creator.username, CASE WHEN r.submission_channel = 'public' THEN 'pedido_publico' ELSE '' END) as operator_login"), 'lease.expires_at as edit_expires_at', 'lease.session_key as edit_session_key', 'lease.user_id as edit_owner_user_id',
+            DB::raw($this->referenceSql().' as reference_code'), DB::raw($this->outcomeSql().' as outcome'));
         if ($detail) {
             foreach (self::REQUEST_FIELDS as $column) {
                 $columns[] = 'r.'.$column;
             }
         }
+        $rows = $query->select($columns)->get();
+        $histories = $detail ? AppointmentEvent::query()->whereIn('appointment_id', $rows->pluck('id'))
+            ->orderBy('id')->get(['appointment_id', 'message'])->groupBy('appointment_id')
+            ->map(fn ($events): string => $events->pluck('message')->filter()->implode("\n\n")) : collect();
 
-        return $query->select($columns)->get()->map(fn (object $row): array => $this->serialize($row, $detail))->all();
+        return $rows->map(function (object $row) use ($detail, $histories): array {
+            $row->history = $histories->get($row->id, '');
+
+            return $this->serialize($row, $detail);
+        })->all();
     }
 
     public function serialize(object $row, bool $detail = true): array
     {
         $result = [
-            'id' => $row->record_key,
+            'id' => $row->public_id,
             'data' => $row->service_date,
             'horario' => substr((string) $row->starts_at, 0, 5).' - '.substr((string) $row->ends_at, 0, 5),
             'codigo' => $row->reference_code,
@@ -47,15 +67,16 @@ class AgendaService
             'dataRegisto' => $row->registered_at ?? '',
             'ate' => $row->hold_expires_at ? CarbonImmutable::parse($row->hold_expires_at)->getTimestampMs() : null,
             'sid' => $row->session_key,
-            'grupo' => $row->group_key,
+            'grupo' => $row->booking_group_id,
             'bdp' => (bool) $row->is_bank,
             'excecao' => $row->exception_reason ?? '',
-            '_c' => $row->record_key,
+            '_c' => $row->public_id,
             '_m' => CarbonImmutable::parse($row->updated_at)->getTimestampMs(),
             '_t0' => CarbonImmutable::parse($row->created_at)->getTimestampMs(),
             '_version' => (int) $row->row_version,
+            '_request_id' => $detail ? ($row->service_request_id ?? null) : null,
             '_request_version' => (int) ($row->request_version ?? 0),
-            '_acc' => $row->source_reference !== null,
+            '_acc' => (bool) $row->imported_from_access,
             '_lock' => $row->edit_expires_at && CarbonImmutable::parse($row->edit_expires_at)->isFuture() ? [
                 'sid' => $row->edit_session_key, 'por' => $row->edit_owner_user_id,
                 'nome' => $row->editor_name ?? '',
@@ -69,8 +90,8 @@ class AgendaService
                 $result[$field] = (string) ($row->$column ?? ($field === 'codigo' ? $row->reference_code : ''));
             }
             $result['codigo'] = $row->reference_code;
-            $result['motivo'] = $row->outcome_reason ?? '';
-            $result['historico'] = $row->history_text ?? '';
+            $result['motivo'] = $row->resolution_reason ?? '';
+            $result['historico'] = $row->history ?? '';
             $result['_detail'] = true;
         }
 
@@ -79,7 +100,7 @@ class AgendaService
 
     public function find(string $key): array
     {
-        $row = $this->rows($this->query()->where('a.record_key', $key));
+        $row = $this->rows($this->query()->where('a.public_id', $key));
         abort_if($row === [], 404, 'Registo não encontrado.');
 
         return $row[0];
@@ -87,18 +108,18 @@ class AgendaService
 
     public function settings(): array
     {
-        return DB::table('application_settings')->whereNotIn('key', ['api_storage_initialized'])
+        return DB::table('application_settings')
             ->get()->mapWithKeys(fn (object $row): array => [$row->key => json_decode($row->value, true)])->all();
     }
 
     public function revision(): int
     {
-        return (int) DB::table('application_changes')->max('id');
+        return (int) DB::table('application_revisions')->where('name', 'data')->value('version');
     }
 
-    public function changed(string $resource, ?string $key = null): void
+    public function changed(): void
     {
-        DB::table('application_changes')->insert(['resource' => $resource, 'record_key' => $key, 'created_at' => now()]);
+        DB::table('application_revisions')->where('name', 'data')->increment('version');
     }
 
     public function filter(Builder $query, array $filters): Builder
@@ -113,7 +134,11 @@ class AgendaService
             $query->where('r.nif', $filters['nif']);
         }
         if (! empty($filters['code'])) {
-            $query->where('a.reference_code', $filters['code']);
+            if (in_array($filters['code'], ['A agendar', 'Reserva', 'TOLERÂNCIA'], true)) {
+                $query->whereRaw($this->referenceSql().' = ?', [$filters['code']]);
+            } else {
+                $query->where(fn (Builder $q) => $q->where('r.request_code', $filters['code'])->orWhere('a.closure_code', $filters['code']));
+            }
         }
         if (($filters['periodo'] ?? '') === 'futuros') {
             $query->where('a.service_date', '>=', now()->toDateString());
@@ -133,7 +158,7 @@ class AgendaService
                 }
             } else {
                 $query->where(function (Builder $sub) use ($text) {
-                    foreach (['a.reference_code', 'a.operator_login', 'r.applicant_name', 'r.address', 'r.parish', 'r.requested_items', 'r.notes', 'r.phone', 'r.email'] as $column) {
+                    foreach (['r.request_code', 'creator.username', 'r.applicant_name', 'r.address', 'r.parish', 'r.requested_items', 'r.notes', 'r.phone', 'r.email'] as $column) {
                         $sub->orWhere($column, 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text).'%');
                     }
                 });
@@ -148,17 +173,28 @@ class AgendaService
 
     public function stateSql(): string
     {
-        return "CASE WHEN a.status = 'cancelled' THEN 'Cancelado' WHEN a.type = 'hold' THEN 'Em agendamento' WHEN a.type = 'reservation' THEN 'Reservado' WHEN a.type IN ('tolerance', 'blocked') THEN 'Tolerância' WHEN a.outcome = 'Sim' THEN 'Realizado' WHEN a.outcome = 'Não' THEN 'Não realizado' ELSE 'Agendado' END";
+        return "CASE WHEN a.status = 'cancelled' THEN 'Cancelado' WHEN a.type = 'hold' THEN 'Em agendamento' WHEN a.type = 'reservation' THEN 'Reservado' WHEN a.type IN ('tolerance', 'blocked') THEN 'Tolerância' WHEN a.status = 'completed' THEN 'Realizado' WHEN a.status = 'not_completed' THEN 'Não realizado' ELSE 'Agendado' END";
     }
 
     public function transaction(array $operations, ?User $actor, string $session): array
     {
         return DB::transaction(function () use ($operations, $actor, $session): array {
-            DB::table('application_settings')->where('key', 'system.data_lock')->sharedLock()->first();
+            DB::table('application_locks')->where('name', 'data')->sharedLock()->first();
             $keys = array_column($operations, 'id');
-            $existing = DB::table('appointments')->whereIn('record_key', $keys)->orderBy('id')->lockForUpdate()->get()->keyBy('record_key');
+            $existing = DB::table('appointments')->whereIn('public_id', $keys)->orderBy('id')->lockForUpdate()->get()->keyBy('public_id');
             $requestRecords = DB::table('service_requests')->whereIn('id', $existing->pluck('service_request_id')->filter()->all())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $requestVersions = $requestRecords->pluck('row_version', 'id')->all();
+            $leases = DB::table('appointment_edit_locks')->whereIn('appointment_id', $existing->pluck('id'))->lockForUpdate()->get()->keyBy('appointment_id');
+            foreach ($existing as $row) {
+                $row->reference_code = $requestRecords->get($row->service_request_id)?->request_code ?? match ($row->type) {
+                    'hold' => 'A agendar', 'reservation' => 'Reserva', default => $row->closure_code ?? 'TOLERÂNCIA',
+                };
+                $row->outcome = Appointment::outcomeFor($row->status, $row->cancellation_type);
+                $lease = $leases->get($row->id);
+                $row->edit_expires_at = $lease?->expires_at;
+                $row->edit_session_key = $lease?->session_key;
+            }
+
             $changedRequests = [];
             $groupRequests = [];
             $dates = [];
@@ -189,8 +225,8 @@ class AgendaService
                     $old = $existing->get($operation['id']);
                     abort_unless(in_array($old->type, ['hold', 'reservation', 'tolerance'], true) || ($actor?->isAdministrator() ?? false), 403);
                     DB::table('appointments')->where('id', $old->id)->update(['deleted_at' => now(), 'row_version' => $old->row_version + 1, 'updated_at' => now()]);
-                    $this->event($old->id, $old->service_request_id, $actor, 'deleted', 'Marcação removida');
-                    $this->changed('agenda', $operation['id']);
+                    $this->event($old->id, $actor, 'deleted', 'Marcação removida');
+                    $this->changed();
                 }
             }
             $changed = [];
@@ -208,14 +244,15 @@ class AgendaService
                     throw ValidationException::withMessages(['horario' => 'Horário inválido.']);
                 }
                 $code = trim((string) ($input['codigo'] ?? $old?->reference_code));
-                $type = match ($code) {
-                    'A agendar' => 'hold', 'Reserva' => 'reservation', 'TOLERÂNCIA' => 'tolerance', default => 'collection'
-                };
+                $type = Appointment::typeForCode($code);
                 if ($old?->type === 'collection' && $type !== 'collection') {
                     throw ValidationException::withMessages(['codigo' => 'Um pedido confirmado não pode ser convertido numa reserva ou tolerância.']);
                 }
                 $outcome = array_key_exists('servico', $input) ? (string) ($input['servico'] ?? '') : (string) ($old?->outcome ?? '');
-                $reason = array_key_exists('motivo', $input) ? (string) ($input['motivo'] ?? '') : (string) ($old?->outcome_reason ?? '');
+                $reason = array_key_exists('motivo', $input) ? (string) ($input['motivo'] ?? '') : (string) ($old?->resolution_reason ?? '');
+                if ($type !== 'collection' && $outcome !== '') {
+                    throw ValidationException::withMessages(['servico' => 'Apenas os pedidos de recolha podem ser validados ou cancelados.']);
+                }
                 if (! in_array($outcome, ['', 'Sim', 'Não', 'Cancelado pelo Munícipe', 'Cancelado pelo Departamento', 'Outro'], true)) {
                     throw ValidationException::withMessages(['servico' => 'Estado do serviço inválido.']);
                 }
@@ -242,7 +279,10 @@ class AgendaService
                         'Sim' => 'completed', 'Não' => 'not_completed', default => 'confirmed'
                     },
                 };
-                $group = $input['grupo'] ?? $old?->group_key;
+                $group = (array_key_exists('grupo', $input) ? $input['grupo'] : $old?->booking_group_id) ?: null;
+                if ($group) {
+                    DB::table('booking_groups')->insertOrIgnore(['id' => $group, 'created_by_user_id' => $actor?->id, 'created_at' => now()]);
+                }
                 $requestId = $old?->service_request_id ?? ($group ? ($groupRequests[$group] ?? null) : null);
                 if ($type === 'collection') {
                     $fields = [];
@@ -265,13 +305,13 @@ class AgendaService
                                 throw ValidationException::withMessages([$required => 'Preencha os campos obrigatórios do pedido.']);
                             }
                         }
-                        $requestId = DB::table('service_requests')->insertGetId($fields + ['status' => 'received', 'service_type' => 'Remoção a pedido', 'submitted_at' => now(), 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()]);
+                        $requestId = ServiceRequest::query()->create($fields + ['submitted_at' => now(), 'submission_channel' => $actor ? 'staff' : 'public', 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()])->id;
                         $changedRequests[$requestId] = true;
-                    } else {
-                        if ($old?->service_request_id && $fields !== []) {
+                    } elseif ($fields !== []) {
+                        if ($old?->service_request_id) {
                             abort_if((int) ($operation['request_version'] ?? 0) !== (int) ($requestVersions[$requestId] ?? 0), 409, 'Os dados deste pedido foram alterados noutro horário do mesmo grupo. Recarregue o registo.');
                         }
-                        $requestValues = $fields + ['status' => $status, 'updated_at' => now()];
+                        $requestValues = $fields + ['updated_at' => now()];
                         if (! isset($changedRequests[$requestId])) {
                             $requestValues['row_version'] = (int) ($requestVersions[$requestId] ?? 1) + 1;
                             $changedRequests[$requestId] = true;
@@ -296,22 +336,23 @@ class AgendaService
                     $message .= ' ('.$old->service_date.' '.substr($old->starts_at, 0, 5).' → '.$date.' '.$start.')';
                 }
                 $values = [
-                    'record_key' => $operation['id'], 'service_request_id' => $requestId,
+                    'public_id' => $operation['id'], 'service_request_id' => $requestId,
                     'service_date' => $date, 'starts_at' => $start.':00', 'ends_at' => $end.':00',
-                    'reference_code' => $code, 'type' => $type, 'status' => $status,
-                    'outcome' => $outcome, 'outcome_reason' => $reason,
-                    'operator_login' => $old?->operator_login ?: ($actor?->username ?? 'pedido_publico'),
+                    'type' => $type, 'status' => $status,
+                    'closure_code' => in_array($type, ['tolerance', 'blocked'], true) ? $code : null,
+                    'cancellation_type' => match ($outcome) {
+                        'Cancelado pelo Munícipe' => 'citizen', 'Cancelado pelo Departamento' => 'department', 'Outro' => 'other', default => null,
+                    },
+                    'resolution_reason' => $reason,
                     'registered_at' => ! $old || $old->type !== $type ? now() : $old->registered_at,
-                    'history_text' => trim(($old?->history_text ?? '')."\n\n".$message),
                     'hold_expires_at' => $expires, 'session_key' => $type === 'hold' ? $session : null,
-                    'group_key' => array_key_exists('grupo', $input) ? $input['grupo'] : $old?->group_key,
+                    'booking_group_id' => $group,
                     'exception_reason' => $input['excecao'] ?? $old?->exception_reason,
                     'is_bank' => $input['bdp'] ?? $old?->is_bank ?? false,
                     'row_version' => ($old?->row_version ?? 0) + 1, 'updated_at' => now(),
                 ];
                 if ($old?->type === 'reservation' && $type === 'hold') {
                     $values['created_by_user_id'] = $actor?->id;
-                    $values['operator_login'] = $actor?->username;
                 }
                 if ($old) {
                     $id = $old->id;
@@ -319,30 +360,25 @@ class AgendaService
                 } else {
                     $id = DB::table('appointments')->insertGetId($values + ['created_by_user_id' => $actor?->id, 'created_at' => now()]);
                 }
-                DB::table('appointment_slots')->where('appointment_id', $id)->delete();
-                $slotIds = DB::table('schedule_slots')->where('service_date', $date)->where('starts_at', '>=', $start.':00')->where('starts_at', '<', $end.':00')->pluck('id');
-                foreach ($slotIds as $slotId) {
-                    DB::table('appointment_slots')->insert(['appointment_id' => $id, 'schedule_slot_id' => $slotId, 'created_at' => now(), 'updated_at' => now()]);
-                }
                 if ($newSlot && $status !== 'cancelled') {
                     $validateOccupancy[] = $id;
                 }
-                $this->event($id, $requestId, $actor, $action, $message);
-                $this->changed('agenda', $operation['id']);
+                $this->event($id, $actor, $action, $message);
+                $this->changed();
                 $changed[] = $operation['id'];
             }
             foreach ($validateOccupancy as $id) {
                 $row = DB::table('appointments')->find($id);
-                $conflict = $this->query()->where('a.id', '!=', $id)->where('a.service_date', $row->service_date)
-                    ->where('a.status', '!=', 'cancelled')->where('a.starts_at', '<', $row->ends_at)->where('a.ends_at', '>', $row->starts_at)->exists();
-                abort_if($conflict, 409, 'Este horário acabou de ser ocupado noutro posto. Escolha outro horário.');
-                $busy = $this->occupied($row->service_date);
+                $conflict = $this->activeAppointments()->where('a.id', '!=', $id)->where('a.service_date', $row->service_date)
+                    ->where('a.status', '!=', 'cancelled')->where('a.starts_at', '<', $row->ends_at)->where('a.ends_at', '>', $row->starts_at)->lockForUpdate()->first(['a.id']);
+                abort_if($conflict !== null, 409, 'Este horário acabou de ser ocupado noutro posto. Escolha outro horário.');
+                $busy = $this->occupied($row->service_date, lock: true);
                 if (count($busy) > (int) ($this->settings()['limiteDia'] ?? 5) && ! $row->exception_reason && $row->type !== 'tolerance') {
                     throw ValidationException::withMessages(['excecao' => 'Este dia atingiu o limite diário. Confirme o uso de um horário de exceção.']);
                 }
             }
 
-            return ['data' => $changed ? $this->rows($this->query()->where(fn (Builder $query) => $query->whereIn('a.record_key', $changed)->orWhereIn('a.service_request_id', array_keys($changedRequests)))) : [], 'deleted' => array_values(array_column(array_filter($operations, fn (array $op): bool => $op['type'] === 'delete'), 'id')), 'revision' => $this->revision()];
+            return ['data' => $changed ? $this->rows($this->query()->where(fn (Builder $query) => $query->whereIn('a.public_id', $changed)->orWhereIn('a.service_request_id', array_keys($changedRequests)))) : [], 'deleted' => array_values(array_column(array_filter($operations, fn (array $op): bool => $op['type'] === 'delete'), 'id')), 'revision' => $this->revision()];
         }, attempts: 3);
     }
 
@@ -359,16 +395,18 @@ class AgendaService
     {
         sort($dates);
         foreach ($dates as $date) {
-            for ($hour = 8; $hour < 14; $hour++) {
-                DB::table('schedule_slots')->insertOrIgnore(['service_date' => $date, 'starts_at' => sprintf('%02d:00:00', $hour), 'ends_at' => sprintf('%02d:00:00', $hour + 1), 'created_at' => now(), 'updated_at' => now()]);
-            }
+            DB::table('service_days')->insertOrIgnore(['date' => $date]);
         }
-        DB::table('schedule_slots')->whereIn('service_date', $dates)->orderBy('service_date')->orderBy('starts_at')->lockForUpdate()->get();
+        DB::table('service_days')->whereIn('date', $dates)->orderBy('date')->lockForUpdate()->get();
     }
 
-    public function occupied(string $date): array
+    public function occupied(string $date, bool $lock = false): array
     {
-        $rows = $this->query()->where('a.service_date', $date)->where('a.status', '!=', 'cancelled')->get(['a.starts_at', 'a.ends_at']);
+        $query = $this->activeAppointments()->where('a.service_date', $date)->where('a.status', '!=', 'cancelled');
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+        $rows = $query->get(['a.starts_at', 'a.ends_at']);
         $hours = [];
         foreach ($rows as $row) {
             for ($hour = (int) substr($row->starts_at, 0, 2); $hour < (int) substr($row->ends_at, 0, 2); $hour++) {
@@ -379,8 +417,18 @@ class AgendaService
         return array_keys($hours);
     }
 
-    private function event(int $appointmentId, ?int $requestId, ?User $actor, string $action, string $message): void
+    private function event(int $appointmentId, ?User $actor, string $action, string $message): void
     {
-        DB::table('request_events')->insert(['appointment_id' => $appointmentId, 'service_request_id' => $requestId, 'actor_user_id' => $actor?->id, 'event_type' => $action, 'event_at' => now(), 'payload' => json_encode(['message' => $message], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'created_at' => now(), 'updated_at' => now()]);
+        AppointmentEvent::query()->create(['appointment_id' => $appointmentId, 'actor_user_id' => $actor?->id, 'event_type' => $action, 'occurred_at' => now(), 'message' => $message]);
+    }
+
+    public function referenceSql(): string
+    {
+        return "COALESCE(r.request_code, CASE a.type WHEN 'hold' THEN 'A agendar' WHEN 'reservation' THEN 'Reserva' ELSE COALESCE(a.closure_code, 'TOLERÂNCIA') END)";
+    }
+
+    public function outcomeSql(): string
+    {
+        return "CASE a.status WHEN 'completed' THEN 'Sim' WHEN 'not_completed' THEN 'Não' WHEN 'cancelled' THEN CASE a.cancellation_type WHEN 'citizen' THEN 'Cancelado pelo Munícipe' WHEN 'department' THEN 'Cancelado pelo Departamento' ELSE 'Outro' END ELSE '' END";
     }
 }

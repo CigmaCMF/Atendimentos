@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'username'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password'])]
 class User extends Authenticatable
 {
     protected $attributes = ['active' => true];
@@ -28,20 +29,34 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'active' => 'boolean',
-            'legacy_id' => 'integer',
+            'is_operator' => 'boolean',
+            'row_version' => 'integer',
+            'imported_version' => 'integer',
             'password' => 'hashed',
         ];
     }
 
-    public function legacyRoles(): BelongsToMany
+    protected static function booted(): void
     {
-        return $this->belongsToMany(LegacyRole::class, 'legacy_user_roles');
+        static::creating(function (self $user): void {
+            $user->public_id ??= (string) Str::uuid();
+            $user->username = mb_strtolower(trim($user->username));
+        });
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'role_user');
+    }
+
+    public function canManageEmail(): bool
+    {
+        return $this->active && in_array($this->username, config('notifications.email_administrators'), true) && $this->isAdministrator();
     }
 
     public function isAdministrator(): bool
     {
-        return $this->legacyRoles()->where('name', 'administrator')->exists();
+        return $this->roles()->where('name', 'administrator')->exists();
     }
 }

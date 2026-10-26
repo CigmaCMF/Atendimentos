@@ -10,6 +10,7 @@ Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')-
 
 Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/', ManagementPageController::class)->name('management.create');
+    Route::get('/pedidos', ManagementPageController::class)->name('management.requests');
     Route::get('/agenda', ManagementPageController::class)->name('management.agenda');
     Route::get('/estatisticas', ManagementPageController::class)->name('management.statistics');
     Route::get('/precos-regras', ManagementPageController::class)->name('management.information');

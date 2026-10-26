@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\LegacyRole;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -24,8 +24,8 @@ class AgendaApiTest extends TestCase
     private function administrator(): User
     {
         $user = $this->staff();
-        $role = LegacyRole::query()->where('name', 'administrator')->firstOrFail();
-        $user->legacyRoles()->attach($role);
+        $role = Role::query()->where('name', 'administrator')->firstOrFail();
+        $user->roles()->attach($role);
 
         return $user;
     }
@@ -73,7 +73,7 @@ class AgendaApiTest extends TestCase
 
         $this->send([$this->hold('new-one'), $this->hold('new-two', '10:00 - 11:00')])->assertConflict();
 
-        $this->assertDatabaseMissing('appointments', ['record_key' => 'new-one']);
+        $this->assertDatabaseMissing('appointments', ['public_id' => 'new-one']);
         $this->assertDatabaseCount('appointments', 1);
     }
 
@@ -86,7 +86,7 @@ class AgendaApiTest extends TestCase
 
         $this->send([['type' => 'update', 'id' => 'one', 'version' => 1, 'data' => ['nome' => 'Stale edit']]])->assertConflict();
 
-        $this->assertDatabaseHas('appointments', ['record_key' => 'two', 'row_version' => 1, 'deleted_at' => null]);
+        $this->assertDatabaseHas('appointments', ['public_id' => 'two', 'row_version' => 1, 'deleted_at' => null]);
         $this->assertDatabaseHas('service_requests', ['applicant_name' => 'Applicant']);
         $this->assertDatabaseMissing('service_requests', ['applicant_name' => 'Stale edit']);
     }
@@ -155,8 +155,8 @@ class AgendaApiTest extends TestCase
         $this->send([['type' => 'update', 'id' => 'cancel', 'version' => 2, 'data' => ['servico' => 'Cancelado pelo Munícipe', 'motivo' => 'No longer needed']]])->assertOk();
 
         $this->send([$this->hold('free-again')])->assertOk();
-        $this->assertDatabaseHas('appointments', ['record_key' => 'cancel', 'status' => 'cancelled']);
-        $this->assertDatabaseHas('request_events', ['event_type' => 'validated']);
+        $this->assertDatabaseHas('appointments', ['public_id' => 'cancel', 'status' => 'cancelled']);
+        $this->assertDatabaseHas('appointment_events', ['event_type' => 'validated']);
     }
 
     public function test_admin_settings_and_holidays_reject_unprivileged_changes_and_secret_keys(): void
@@ -258,7 +258,7 @@ class AgendaApiTest extends TestCase
 
         $this->send([['type' => 'update', 'id' => 'validation', 'version' => 3, 'data' => ['servico' => '', 'motivo' => '']]])->assertOk();
 
-        $this->assertDatabaseHas('appointments', ['record_key' => 'validation', 'status' => 'confirmed', 'outcome' => '']);
+        $this->assertDatabaseHas('appointments', ['public_id' => 'validation', 'status' => 'confirmed']);
     }
 
     public function test_edit_lease_prevents_another_operator_overwriting_the_record(): void
@@ -299,7 +299,7 @@ class AgendaApiTest extends TestCase
 
         $this->postJson('/api/app/import', ['mode' => 'replace', 'dados' => ['agend' => [['id' => 9, 'data' => 'invalid', 'horario' => 'invalid', 'codigo' => '123']]]])->assertUnprocessable();
 
-        $this->assertDatabaseHas('appointments', ['record_key' => 'keep', 'deleted_at' => null]);
+        $this->assertDatabaseHas('appointments', ['public_id' => 'keep', 'deleted_at' => null]);
     }
 
     public function test_metadata_backup_restores_uuid_resources_and_print_filenames(): void
@@ -321,18 +321,16 @@ class AgendaApiTest extends TestCase
         $this->getJson('/api/app/bootstrap')->assertOk()->assertJsonPath('feriados.0.desc', 'Christmas')->assertJsonPath('utilizadores.0.utilizador', 'directory-user')->assertJsonPath('impressoes.0.ficheiro', '26-10-2026.pdf')->assertJsonPath('alertas.0.texto', 'Team notice');
     }
 
-    public function test_one_time_conversion_matches_print_logs_by_source_id_without_duplicates(): void
+    public function test_repeated_print_import_updates_one_record_without_duplicates(): void
     {
-        Storage::fake('local');
-        $user = $this->staff();
-        DB::table('print_logs')->insert(['id' => 10, 'legacy_id' => 1, 'file_name' => 'old.pdf', 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('legacy_application_states')->insert(['id' => 1, 'payload' => json_encode(['agend' => [], 'impressoes' => [['id' => 1, 'data' => '2026-10-26', 'em' => '2026-10-22 10:00:00', 'ficheiro' => 'current.pdf', 'por' => $user->username]]]), 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
-
-        $this->artisan('app:upgrade-storage')->assertSuccessful();
+        $this->actingAs($this->administrator());
+        $body = ['resource' => 'impressoes', 'mode' => 'upsert', 'dados' => ['impressoes' => [['id' => 'print-source', 'data' => '2026-10-26', 'em' => '2026-10-22 10:00:00', 'ficheiro' => 'old.pdf']]]];
+        $this->postJson('/api/app/import', $body)->assertOk();
+        $body['dados']['impressoes'][0]['ficheiro'] = 'current.pdf';
+        $this->postJson('/api/app/import', $body)->assertOk();
 
         $this->assertDatabaseCount('print_logs', 1);
-        $this->assertDatabaseHas('print_logs', ['id' => 10, 'record_key' => '1', 'file_name' => 'current.pdf']);
-        $this->assertCount(1, Storage::disk('local')->allFiles('upgrade-backups'));
+        $this->assertDatabaseHas('print_logs', ['public_id' => 'print-source', 'file_name' => 'current.pdf']);
     }
 
     public function test_retrying_a_transaction_does_not_duplicate_records_or_history(): void
@@ -345,7 +343,7 @@ class AgendaApiTest extends TestCase
         $this->postJson('/api/agenda/transactions', $body)->assertOk()->assertJsonPath('data.0._version', 1);
 
         $this->assertDatabaseCount('appointments', 1);
-        $this->assertDatabaseCount('request_events', 1);
+        $this->assertDatabaseCount('appointment_events', 1);
     }
 
     public function test_backup_restore_accepts_uuid_record_ids_and_preserves_fields(): void

@@ -17,7 +17,7 @@ class ApplicationController extends Controller
 
     public function bootstrap(): JsonResponse
     {
-        $pending = $this->agenda->query()->where('a.type', 'collection')->where('a.status', 'confirmed')->where('a.outcome', '')
+        $pending = $this->agenda->query()->where('a.type', 'collection')->where('a.status', 'confirmed')
             ->whereBetween('a.service_date', [now()->subDays(120)->toDateString(), now()->subDay()->toDateString()])
             ->selectRaw('a.service_date as data, COUNT(*) as count')->groupBy('a.service_date')->orderBy('a.service_date')->get();
         $tables = [];
@@ -37,8 +37,8 @@ class ApplicationController extends Controller
             'versions' => $this->data->settingVersions(), 'pending' => $pending, 'pending_count' => $pending->sum('count'), 'years' => $years,
             'reservations' => $this->agenda->rows($this->agenda->query()->whereIn('a.type', ['reservation', 'hold']), false),
             'total' => $this->agenda->query()->count('a.id'),
-            'created_here_count' => $this->agenda->query()->whereNull('a.source_reference')->whereNotIn('a.type', ['hold', 'reservation'])->count('a.id'),
-            'table_counts' => ['agend' => $this->agenda->query()->count('a.id')] + collect(ApplicationDataService::RESOURCES)->mapWithKeys(fn (array $definition, string $name): array => [$name => DB::table($definition['table'])->whereNotNull('record_key')->count()])->all(),
+            'created_here_count' => $this->agenda->query()->where('a.imported_from_access', false)->whereNotIn('a.type', ['hold', 'reservation'])->count('a.id'),
+            'table_counts' => ['agend' => $this->agenda->query()->count('a.id')] + collect(ApplicationDataService::RESOURCES)->mapWithKeys(fn (array $definition, string $name): array => [$name => DB::table($definition['table'])->when($name === 'utilizadores', fn ($q) => $q->where('is_operator', true))->count()])->all(),
             'revision' => $this->agenda->revision(),
         ]);
     }
@@ -83,6 +83,7 @@ class ApplicationController extends Controller
             'operations.*.data.fim' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'operations.*.data.importante' => ['sometimes', 'boolean'],
             'operations.*.data.ficheiro' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'operations.*.data.documento' => ['sometimes', 'nullable', 'uuid'],
             'operations.*.data.onde' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
@@ -111,14 +112,18 @@ class ApplicationController extends Controller
             $data = array_intersect_key($data, array_flip([...$resources, ...($resource === null ? ['config'] : [])]));
         }
         $result = DB::transaction(function () use ($validated, $data, $resources, $importer, $request): array {
-            DB::table('application_settings')->where('key', 'system.data_lock')->lockForUpdate()->first();
+            DB::table('application_locks')->where('name', 'data')->lockForUpdate()->first();
             if ($validated['mode'] === 'replace') {
                 if ($resources === null || in_array('agend', $resources, true)) {
-                    DB::table('appointments')->whereNotNull('record_key')->update(['deleted_at' => now()]);
+                    DB::table('appointments')->whereNotNull('public_id')->update(['deleted_at' => now()]);
                 }
                 foreach (ApplicationDataService::RESOURCES as $name => $definition) {
                     if ($resources === null || in_array($name, $resources, true)) {
-                        DB::table($definition['table'])->delete();
+                        if ($name === 'utilizadores') {
+                            DB::table('users')->where('is_operator', true)->update(['is_operator' => false]);
+                        } else {
+                            DB::table($definition['table'])->delete();
+                        }
                     }
                 }
             }
@@ -137,7 +142,7 @@ class ApplicationController extends Controller
         $year = $v['year'] ?? now()->format('Y');
         $month = $v['month'] ?? '';
         $query = $this->agenda->query()->where('a.type', 'collection');
-        $all = (clone $query)->get(['a.service_date', 'a.starts_at', 'a.ends_at', 'a.status', 'a.outcome', 'a.operator_login', 'r.parish', 'r.nif', 'r.applicant_name']);
+        $all = (clone $query)->get(['a.service_date', 'a.starts_at', 'a.ends_at', 'a.status', DB::raw($this->agenda->outcomeSql().' as outcome'), 'creator.username as operator_login', 'r.parish', 'r.nif', 'r.applicant_name']);
         $years = $all->map(fn (object $r): string => substr($r->service_date, 0, 4))->unique()->sortDesc()->values()->all();
         if ($year !== 'all' && $years !== [] && ! in_array($year, $years, true)) {
             $year = $years[0];

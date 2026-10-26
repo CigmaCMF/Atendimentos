@@ -38,7 +38,7 @@ class AgendaController extends Controller
     public function show(string $key): JsonResponse
     {
         $row = $this->agenda->find($key);
-        $group = $row['grupo'] ? $this->agenda->rows($this->agenda->query()->where('a.group_key', $row['grupo'])) : [$row];
+        $group = $row['grupo'] ? $this->agenda->rows($this->agenda->query()->where('a.booking_group_id', $row['grupo'])) : [$row];
 
         return response()->json(['data' => $row, 'group' => $group]);
     }
@@ -66,12 +66,17 @@ class AgendaController extends Controller
         $data = $request->validate(['session' => ['required', 'string', 'max:80'], 'release' => ['sometimes', 'boolean']]);
 
         return DB::transaction(function () use ($data, $request, $key): JsonResponse {
-            $row = DB::table('appointments')->where('record_key', $key)->whereNull('deleted_at')->lockForUpdate()->first();
+            $row = DB::table('appointments')->where('public_id', $key)->whereNull('deleted_at')->lockForUpdate()->first();
             abort_unless($row, 404);
-            $own = $row->edit_session_key === $data['session'] && (int) $row->edit_owner_user_id === (int) $request->user()->id;
-            abort_if(! $own && $row->edit_expires_at && CarbonImmutable::parse($row->edit_expires_at)->isFuture(), 409, 'Este registo está a ser editado noutro posto.');
-            DB::table('appointments')->where('id', $row->id)->update(['edit_owner_user_id' => empty($data['release']) ? $request->user()->id : null, 'edit_session_key' => empty($data['release']) ? $data['session'] : null, 'edit_expires_at' => empty($data['release']) ? now()->addHours(2) : null]);
-            $this->agenda->changed('agenda', $key);
+            $lease = DB::table('appointment_edit_locks')->where('appointment_id', $row->id)->first();
+            $own = $lease && $lease->session_key === $data['session'] && (int) $lease->user_id === (int) $request->user()->id;
+            abort_if(! $own && $lease && CarbonImmutable::parse($lease->expires_at)->isFuture(), 409, 'Este registo está a ser editado noutro posto.');
+            if (! empty($data['release'])) {
+                DB::table('appointment_edit_locks')->where('appointment_id', $row->id)->delete();
+            } else {
+                DB::table('appointment_edit_locks')->updateOrInsert(['appointment_id' => $row->id], ['user_id' => $request->user()->id, 'session_key' => $data['session'], 'expires_at' => now()->addHours(2)]);
+            }
+            $this->agenda->changed();
 
             return response()->json(['data' => $this->agenda->find($key)]);
         });

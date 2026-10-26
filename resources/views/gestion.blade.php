@@ -65,6 +65,13 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .syncchip.perm{color:var(--warn);border-color:#f2d3a3;background:var(--warn-soft)}.syncchip.perm i{background:var(--warn)}
 .syncchip.err{color:var(--err);border-color:#efc4c0;background:var(--err-soft)}.syncchip.err i{background:var(--err)}
 @keyframes pl{50%{opacity:.25}}
+.requests-actions{justify-content:flex-end}
+.request-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.request-card{min-width:0;overflow-wrap:anywhere}
+.request-card>.cb{display:flex;flex-direction:column;gap:12px}
+.request-applicant{font-size:16px;color:var(--navy);margin:0}
+.request-section{font-size:13px;line-height:1.6}
+.requests-pagination{justify-content:center}
 /* ---------- Generic ---------- */
 h1.h{font-size:21px;margin:0;color:var(--navy);font-weight:700}
 .sub{color:var(--muted);font-size:13px;margin-top:2px}
@@ -487,6 +494,22 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 /* barras de scroll ocultas em toda a ferramenta (o scroll continua a funcionar com a roda do rato, o touchpad e o teclado) */
 *{scrollbar-width:none!important;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+
+.settings-navigation{margin:8px 0 20px}
+.settings-tabs{display:flex;flex-wrap:wrap;gap:10px}
+.settings-tabs .btn{min-width:130px;justify-content:center;text-decoration:none}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;margin-bottom:24px}
+.settings-grid>[hidden]{display:none!important}
+.settings-grid>[data-settings-group="utilizadores"],.settings-grid>[data-settings-group="modelos"]{grid-column:1/-1}
+.email-notification-form{padding:8px 0 16px}
+.email-notification-form>#emailEditor{margin:18px 0}
+.email-notification-form>.chk{margin:18px 0 12px}
+.email-editor{display:flex;flex-direction:column;gap:16px;margin:16px 0}
+.email-editor>.f{margin:0}
+.email-formatting{margin:6px 0 10px}
+.email-variable{margin:12px 0 6px}
+.email-editor>iframe{margin-bottom:12px}
+@media(max-width:900px){.settings-grid{grid-template-columns:1fr}.settings-tabs .btn{flex:1;min-width:130px}}
 </style>
 </head>
 <body>
@@ -514,6 +537,7 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 <div class="toasts" id="toasts"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-notepad" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="19" rx="2"/><path d="M8 1v4M16 1v4M8 10h.01M11 10h5M8 14h.01M11 14h5M8 18h.01M11 18h5"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -5339,6 +5363,7 @@ function feriadosDoAno(y) {
 const NAV = [
   {g: 'Agenda'},
   {id: 'novo', l: 'Novo pedido', i: 'plus'},
+  {id: 'pedidos', l: 'Pedidos', i: 'notepad'},
   {id: 'agenda', l: 'Agenda', i: 'cal', count: () => DB.metadata.pending_count || 0, countTip: 'serviços por validar'},
   {id: 'estatisticas', l: 'Estatísticas', i: 'chart'},
   {g: 'Informação de apoio'},
@@ -5388,7 +5413,7 @@ function pageUrl(view, params = {}) {
   const path = view === 'reg' ? window.CIGMA_ROUTES.reg.replace('__KEY__', encodeURIComponent(params.id)) : window.CIGMA_ROUTES[view];
   if (!path) throw new Error('Página desconhecida.');
   const url = new URL(path, location.origin);
-  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes'] : [];
+  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes'] : view === 'pedidos' ? ['q', 'estado', 'notificacao', 'canal', 'desde', 'ate', 'page'] : view === 'dados' ? ['secao'] : [];
   for (const key of allowed) if (params[key] !== undefined && params[key] !== null && params[key] !== '') url.searchParams.set(key, params[key]);
   if (view === 'reg') url.searchParams.set('voltar', UI.view === 'reg' ? window.CIGMA_PAGE.returnUrl : location.pathname + location.search);
   return url.pathname + url.search;
@@ -5396,6 +5421,7 @@ function pageUrl(view, params = {}) {
 function syncPageUrl() {
   let params = {};
   if (UI.view === 'agenda') params = {modo: AG.modo, ...(AG.modo === 'mes' ? {mes: `${AG.y}-${pad(AG.m + 1)}`} : {data: AG.data}), ...(AG.modo === 'lista' ? {q: CQ.q, estado: CQ.estado, periodo: CQ.periodo, page: CQ.page} : {})};
+  if (UI.view === 'dados') params = {secao: window.CIGMA_PAGE.params.secao || 'base-dados'};
   if (UI.view === 'estatisticas') params = {ano: ST.ano, mes: ST.mes};
   if (UI.view === 'novo') params = {mes: N.mes};
   if (UI.view !== 'reg') history.replaceState(null, '', pageUrl(UI.view, params));
@@ -5906,6 +5932,7 @@ async function agendar() {
   N.excecao = '';
   N.done = r.id; N.hold = null; N.extra = []; clearInterval(N.refresh);
   toast('Agendamento registado com sucesso!'); VIEWS.novo(); renderNav();
+  CigmaNotifications.offer(r.id, 'confirmed');
 }
 async function registarTolerancia() {
   const r = await confirmarHold(); if (!r) return;
@@ -6096,7 +6123,7 @@ VIEWS.reg = function () {
   const lock = DB.lockOf('agend:' + r.id);
   const meuRes = e === 'Reservado' && norm(r.utilizador) === norm(Session.login);
   const prev = UI.prev && UI.prev.view !== 'reg' ? UI.prev : {view: 'consulta'};
-  const nomesV = {consulta: 'Agenda', agenda: 'Agenda', novo: 'Novo pedido'};
+  const nomesV = {pedidos: 'Pedidos', consulta: 'Agenda', agenda: 'Agenda', novo: 'Novo pedido'};
   $('#view').innerHTML = `
   <div class="phead"><button class="btn ghost" id="rBack">${ic('left')}${esc(nomesV[prev.view] || 'Voltar')}</button><span class="idn">${esc(r.codigo === 'Reserva' || r.codigo === 'A agendar' ? 'Registo ' + r.id : r.codigo)}</span>${badge(e)}${R.editing ? '<span class="ed">Em edição</span>' : ''}<span class="sp"></span>
     ${!R.editing && podeAlterar ? `<button class="btn" id="rEdit" ${lock ? 'disabled' : ''}>${ic('edit')}Editar dados</button><button class="btn" id="rReag" ${lock ? 'disabled' : ''}>${ic('repeat')}Reagendar</button><button class="btn dan" id="rCanc" ${lock ? 'disabled' : ''}>${ic('x')}Cancelar</button>` : ''}
@@ -6124,6 +6151,7 @@ VIEWS.reg = function () {
         <dt>Data do registo</dt><dd>${fmtDTs(r.dataRegisto) || '—'}</dd><dt>Utilizador</dt><dd>${esc(utilizadorNome(r.utilizador)) || '—'}</dd><dt>ID</dt><dd class="muted">${r.id}${r._acc ? ' · importado do Access' : ''}</dd></dl>
         ${['Agendado', 'Realizado', 'Não realizado'].includes(e) && r.data <= h ? `<div class="row mt12"><button class="btn sm" id="rVal">${ic('check')}Validar serviço</button></div>` : ''}
       </div></div>
+      ${r._request_id ? `<div class="card"><div class="ch">Notificações<span class="sp"></span><button class="btn sm" id="rNotify">SMS</button>${Session.user?.canSendNotifications ? '<button class="btn sm" id="rEmail">Email</button>' : ''}</div><div class="cb" id="requestNotifications">A carregar notificações…</div></div>` : ''}
       <div class="card"><div class="ch">${ic('hist')}Histórico</div><div class="cb"><div class="hist">${esc(r.historico) || 'Sem registos.'}</div></div></div>
     </aside>
   </div>`;
@@ -6138,6 +6166,9 @@ VIEWS.reg = function () {
   on('rDelRes', async () => { if (await confirmDlg('Tem a certeza que pretende eliminar esta reserva?', {ok: 'Eliminar', danger: true})) { grupoDe(r).filter(x => x.codigo === 'Reserva').forEach(x => DB.remove('agend', x.id)); go('novo', {novo: true}); } });
   on('rDelTol', async () => { if (await confirmDlg(`Remover a tolerância de ${fmtY(r.data)} ${esc(r.horario)}? O horário volta a ficar livre.`, {ok: 'Remover', danger: true})) { DB.remove('agend', r.id); if (!await DB.persist()) return; toast('Tolerância removida.'); go(prev.view, prev.params || {}); } });
   on('rVal', () => validarRegisto(r, () => VIEWS.reg()));
+  on('rNotify', () => CigmaNotifications.offer(r.id, e === 'Cancelado' ? 'cancelled' : e === 'Não realizado' ? 'not_completed' : 'information', true));
+  on('rEmail', () => CigmaEmails.offer(r.id, e === 'Cancelado' ? 'cancelled' : 'confirmed'));
+  if (r._request_id) CigmaNotifications.history(r.id, $('#requestNotifications'));
   if (R.editing) {
     $$('#rFs .in').forEach(el => el.addEventListener('input', () => { R.dirty = true; el.classList.remove('bad'); }));
     $('#r_telefone').addEventListener('input', e => { const v = fmtTel(e.target.value); if (v !== e.target.value && e.target.selectionStart === e.target.value.length) e.target.value = v; });
@@ -6158,6 +6189,7 @@ async function gravarEdicao() {
   grupoAtivo(r).forEach(x => { Object.assign(x, o); addHist(x, `Dados editados em ${tsH()} por ${Session.login} (${mud.join(', ')})`); DB.stamp(x); }); DB.save();
   if (!await DB.persist()) return; await DB.releaseLock('agend:' + r.id); R.editing = false; R.dirty = false;
   toast('Alterações gravadas com sucesso.'); VIEWS.reg();
+  CigmaNotifications.offer(r.id, 'information');
 }
 /* Reagendar (mReagendar): bloqueia o novo horário enquanto se confirma.
    Pedidos com vários horários (Banco de Portugal, 08:00–12:00) mudam todos para os mesmos horários noutro dia. */
@@ -6212,6 +6244,7 @@ function reagendar(r) {
     toast('Reagendamento concluído com sucesso!');
     if (avisoAnt) modal({title: `${ic('alert')}&nbsp; Folha de serviço`, body: `<p style="margin:0">${avisoAnt.replace('Se continuar, terá', 'Terá')}</p>`, actions: [{label: 'OK', cls: 'pri'}]});
     VIEWS.reg();
+    CigmaNotifications.offer(r.id, 'rescheduled');
   }
   draw();
 }
@@ -6230,6 +6263,7 @@ function cancelarRegisto(r) {
       if (t === 'Outro' && !mot) return toast('Indique o motivo do cancelamento.', 'warn');
       grupoAtivo(DB.get('agend', r.id)).forEach(cur => { cur.motivo = mot; cur.servico = t; addHist(cur, `Registo atualizado em ${tsH()} por ${Session.login}. Motivo: ${t}${mot ? ' - ' + mot : ''}`); DB.stamp(cur); }); DB.save();
       if (!await DB.persist()) return; close(); toast('Pedido cancelado com sucesso. O horário voltou a ficar disponível.'); VIEWS.reg();
+      CigmaNotifications.offer(r.id, 'cancelled');
     }}]});
 }
 function validarRegisto(r, depois) {
@@ -6254,7 +6288,9 @@ async function gravarValidacao(id, est, mot) {
     addHist(cur, est ? `Serviço efetuado: ${est}${mot ? ' - ' + mot : ''} (validado em ${tsH()} por ${Session.login})` : `Validação do serviço anulada em ${tsH()} por ${Session.login}`);
     DB.stamp(cur);
   });
-  DB.save(); return DB.persist();
+  DB.save(); const saved = await DB.persist();
+  if (saved && est === 'Não') CigmaNotifications.offer(id, 'not_completed');
+  return saved;
 }
 
 /* =====================================================================
@@ -6445,8 +6481,8 @@ async function imprimirFolha(s) {
       return;
     }
   } else download(nome, blob);
-  await Files.add({owner: 'folha:' + s, name: nome, blob});
-  DB.insert('impressoes', {data: s, por: Session.login, em: nowStr(), emTs: Date.now(), ficheiro: ficheiro || nome, onde, nome}); if (!await DB.persist()) return;
+  const documentId = await Files.add({owner: 'folha:' + s, name: nome, blob});
+  DB.insert('impressoes', {data: s, por: Session.login, em: nowStr(), emTs: Date.now(), ficheiro: ficheiro || nome, onde, nome, documento: documentId}); if (!await DB.persist()) return;
   const url = URL.createObjectURL(blob); const w = window.open(url, '_blank'); if (!w && dest) download(nome, blob);
   setTimeout(() => URL.revokeObjectURL(url), 120000);
   toast(ficheiro ? `Folha de serviço guardada em ${esc(ficheiro)}.` : 'Folha de serviço gerada.', 'ok', 7000);
@@ -6917,6 +6953,8 @@ function cartaoPasta() { return ''; }
 function bindCartaoPasta() {}
 const FER = {ano: new Date().getFullYear()};
 VIEWS.dados = function () {
+  const sections = {'base-dados': 'Base Dados', utilizadores: 'Utilizadores', integracoes: 'Integrações', modelos: 'Modelos'};
+  const section = window.CIGMA_PAGE.params.secao || 'base-dados';
   const c = DB.d.config; const users = DB.all('utilizadores').slice().sort((a, b) => sortPT(a.nome || a.utilizador, b.nome || b.utilizador));
   const size = new Blob([JSON.stringify(DB.d)]).size;
   const fers = DB.all('feriados').filter(f => f.data.startsWith(String(FER.ano))).sort((a, b) => sortPT(a.data, b.data));
@@ -6924,20 +6962,25 @@ VIEWS.dados = function () {
   <div class="head"><div><h1 class="h">Dados e configuração</h1><div class="sub">Dados guardados na base de dados (${(size / 1024).toFixed(0)} KB em memória nesta sessão). Faça cópias de segurança regulares.</div></div>
     </div>
   ${cartaoPasta()}
-  <div class="sgrid">
-    <div class="gap16">
-      <div class="card"><div class="ch">${ic('cal')}Período da agenda</div><div class="cb">
+  <div class="card settings-navigation"><div class="cb"><nav class="settings-tabs" aria-label="Secções de configuração">${Object.entries(sections).map(([key, label]) => `<a class="btn ${section === key ? 'pri' : ''}" href="${esc(pageUrl('dados', {secao: key}))}" ${section === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav></div></div>
+  <section class="settings-grid" aria-label="${sections[section]}">
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('cal')}Período da agenda</div><div class="cb">
         <p class="muted" style="margin-top:0">Os horários (6 por dia útil, das 08:00 às 14:00; a regra é agendar apenas 5, ficando o 6.º para situações excecionais) ficam disponíveis para marcação entre estas datas, excepto fins-de-semana e feriados. Substitui a criação antecipada das linhas vazias no Access.</p>
         <div class="fg"><div class="f"><label>Agenda aberta desde</label><input class="in" type="date" id="cfDesde" value="${esc(c.agendaDesde)}"></div><div class="f"><label>Agenda aberta até</label><input class="in" type="date" id="cfAte" value="${esc(c.agendaAte)}"></div>
           <div class="f full"><label>Agendamentos por dia (regra)</label><select class="in" id="cfLim">${[3, 4, 5, 6].map(n => `<option value="${n}" ${limiteDia() === n ? 'selected' : ''}>${n} por dia${n < 6 ? ` · os restantes ${6 - n} ficam para situações excecionais` : ' · sem horário de exceção'}</option>`).join('')}</select></div></div>
         <div class="row mt12" style="justify-content:flex-end"><button class="btn pri" id="cfAgSave">${ic('save')}Guardar período</button></div></div></div>
-      <div class="card"><div class="ch">${ic('ban')}Feriados e dias sem serviço<span class="sp"></span>
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('ban')}Feriados e dias sem serviço<span class="sp"></span>
         <button class="ibtn" id="ferPrev">${ic('left')}</button><b>${FER.ano}</b><button class="ibtn" id="ferNext">${ic('right')}</button></div>
         ${fers.length ? `<div class="tw" style="max-height:330px;overflow:auto"><table class="t"><tbody>${fers.map(f => { const n = ocupantesDia(f.data); return `<tr><td class="num"><b>${fmtY(f.data)}</b></td><td class="mut">${cap(diaSemana(f.data)).slice(0, 3)}</td><td>${esc(f.desc)}${n ? ` <span class="tag off" title="Existem marcações neste dia">${n} marcação(ões)</span>` : ''}</td><td style="text-align:right"><button class="ibtn" data-fdel="${f.id}" title="Remover">${ic('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>`
           : `<div class="empty" style="padding:18px">Sem feriados registados para ${FER.ano}.</div>`}
         <div class="cb row" style="border-top:1px solid var(--line-2)"><button class="btn sm" id="ferAdd">${ic('plus')}Adicionar dia</button><button class="btn sm" id="ferGen">${ic('cal')}Acrescentar feriados de ${FER.ano}</button></div>
         <div class="hint" style="padding:0 16px 14px">Nacionais, da Região (1 de julho, 26 de dezembro) e do Funchal (21 de agosto). Para uma tolerância de ponto use o atalho «Tolerância» no novo pedido, ou adicione o dia aqui.</div></div>
-      <div class="card"><div class="ch">${ic('db')}Importar da base de dados Access</div><div class="cb">
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('up')}Importar de .json</div><div class="cb">
+        <p class="muted">Importe os dados da aplicação anterior enquanto a equipa continua a utilizá-la. Acrescenta e atualiza registos, preservando alterações feitas nesta aplicação.</p>
+        <p class="hint">O diretório de operadores é importado de utilizadores e completado pelos logins da agenda. As contas em falta são criadas para acesso por LDAP, sem importar palavras-passe ou permissões.</p>
+        <button class="btn pri" id="jsonImport">${ic('file')}Escolher ficheiro JSON…</button>
+      </div></div>
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('db')}Importar da base de dados Access</div><div class="cb">
         <p class="muted" style="margin-top:0">Lê directamente o ficheiro <b>CIGMA.RemoçãoPedido.accdb</b> e importa tblAgendamentos, tblFeriados e tblUtilizadores. As linhas de horários livres (sem código) não são importadas. O ficheiro Access não é alterado.</p>
         <div id="accList"></div>
         <button class="btn pri mt12" id="accGo">${ic('file')}Escolher ficheiro Access…</button>
@@ -6949,21 +6992,23 @@ VIEWS.dados = function () {
         </div>
         <button class="btn mt12" id="impGo">${ic('file')}Escolher ficheiro CSV…</button></details>
       </div></div>
-    </div>
-    <div class="gap16">
-      <div class="card"><div class="ch">${ic('gear')}Configuração</div><div class="cb"><div class="fg">
+
+      <div class="card" data-settings-group="integracoes"><div class="ch">${ic('gear')}Configuração</div><div class="cb"><div class="fg">
         <div class="f full"><label>API de Entidades · endereço do servidor</label><input class="in" id="cfApiUrl" value="${esc(window.CIGMA_ENTITIES_API_URL || '')}" readonly><div class="hint">A aplicação contacta a API através do Laravel. O token Bearer fica no servidor e não é enviado ao browser.${window.CIGMA_ENTITIES_API_CONFIGURED ? '' : ' A configuração do serviço está incompleta. Contacte a DSI.'}</div></div>
         <label class="chk full"><input type="checkbox" id="cfApiAuto" ${c.apiAuto ? 'checked' : ''}>Consultar automaticamente ao escrever o NIF num novo pedido</label>
         <div class="f full"><label>Testar ligação à API</label><div class="ig"><input class="in" id="cfTestNif" placeholder="NIF para teste (9 dígitos)" inputmode="numeric" maxlength="9"><button class="btn sm" type="button" id="cfTest">${ic('cloud')}Testar</button></div><div class="hint" id="cfTestRes"></div></div>
         <div class="f full"><label>Lista de operadores de gestão de resíduos (ligação)</label><input class="in" id="cfOper" value="${esc(c.linkOperadores)}"></div>
         <div class="f full"><label>Pasta de arquivo das folhas de serviço (referência)</label><input class="in" id="cfFolhas" value="${esc(c.pastaFolhasTxt)}"><div class="hint">A pasta é escolhida em cada posto na página Imprimir agenda.</div></div>
       </div><div class="row mt16" style="justify-content:flex-end"><button class="btn pri" id="cfSave">${ic('save')}Guardar configuração</button></div></div></div>
-      <div class="card"><div class="ch">${ic('print')}Folhas de serviço · pasta deste posto</div><div class="cb" id="ipPasta" style="font-size:13px"></div></div>
-      <div class="card"><div class="ch">${ic('users')}Diretório de operadores<span class="sp"></span><button class="btn sm" id="uAdd">${ic('plus')}Adicionar</button></div>
+      <div class="card" data-settings-group="integracoes"><div class="ch">${ic('repeat')}SMS · sincronização de estados</div><div class="cb" id="smsSynchronization">A verificar a sincronização SMS…</div></div>
+      ${!Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos"><div class="cb">A gestão de modelos está disponível para os utilizadores autorizados.</div></div>' : ''}
+      ${Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos"><div class="ch">Modelos de SMS</div><div class="cb" id="smsTemplates">A carregar modelos SMS…</div></div><div class="card" data-settings-group="modelos"><div class="ch">Modelos de email</div><div class="cb" id="emailTemplates">A carregar modelos de email…</div></div>' : ''}
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('print')}Folhas de serviço · pasta deste posto</div><div class="cb" id="ipPasta" style="font-size:13px"></div></div>
+      <div class="card" data-settings-group="utilizadores"><div class="ch">${ic('users')}Diretório de operadores<span class="sp"></span><button class="btn sm" id="uAdd">${ic('plus')}Adicionar</button></div>
         ${users.length ? `<div class="tw"><table class="t"><thead><tr><th>Utilizador</th><th>Nome completo</th><th>Email</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td><b>${esc(u.utilizador)}</b></td><td>${esc(u.nome)}</td><td class="mut">${esc(u.email)}</td><td style="text-align:right;white-space:nowrap"><button class="ibtn" data-uedit="${u.id}" title="Editar">${ic('edit')}</button><button class="ibtn" data-udel="${u.id}" title="Remover">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty" style="padding:20px">Sem utilizadores.</div>'}
         <div class="cb hint">Este diretório identifica os operadores nos registos. O acesso e os perfis são geridos nas contas autenticadas.</div>
       </div>
-      <div class="card"><div class="ch">${ic('db')}Cópia de segurança</div><div class="cb">
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('db')}Cópia de segurança</div><div class="cb">
         <div class="row">
           <button class="btn pri" id="bkExp">${ic('down')}Exportar cópia (.json)</button>
           <button class="btn" id="bkImp">${ic('up')}Restaurar cópia…</button>
@@ -6972,9 +7017,11 @@ VIEWS.dados = function () {
         <hr style="border:0;border-top:1px solid var(--line-2);margin:16px 0">
         <div class="row"><button class="btn dan" id="bkWipe">${ic('trash')}Apagar todos os dados</button></div>
       </div></div>
-    </div>
-  </div>`;
+  </section>`;
+  $$('[data-settings-group]', $('#view')).forEach(card => { card.hidden = card.dataset.settingsGroup !== section; });
   bindCartaoPasta();
+  if (section === 'integracoes') CigmaSmsSynchronization.load($('#smsSynchronization'));
+  if (section === 'modelos' && Session.user?.canManageEmail) { CigmaEmails.settings($('#emailTemplates')); CigmaTemplateManager.settings($('#smsTemplates'), 'sms'); }
   $('#cfAgSave').onclick = async () => {
     const d = $('#cfDesde').value, a = $('#cfAte').value;
     if (!d || !a || a < d) return toast('Indique um período válido.', 'warn');
@@ -7013,9 +7060,10 @@ VIEWS.dados = function () {
   $$('[data-udel]').forEach(b => b.onclick = async () => { if (await confirmDlg('Remover este operador do diretório?', {ok: 'Remover', danger: true})) { DB.remove('utilizadores', b.dataset.udel); if (!await DB.persist()) return; VIEWS.dados(); } });
   $('#impGo').onclick = importarCSV;
   $('#accGo').onclick = async () => { const fs = await pickFile('.accdb,.mdb'); if (fs.length) importarAccess(fs[0], fs[0].name); };
-  renderPastaFolhas();
+  if (section === 'base-dados') renderPastaFolhas();
   $('#bkExp').onclick = exportarCopia;
   $('#bkImp').onclick = restaurarCopia;
+  $('#jsonImport').onclick = importarJSON;
   $('#bkCsv').onclick = async () => { const backup = await Api.get('/app/export'); download(`remocoes_agendamentos_${hoje()}.csv`, toCSV(backup.dados.agend.filter(r => r.codigo !== 'A agendar').sort((a, b) => sortPT(a.data + a.horario, b.data + b.horario)), [...AG_COLS.slice(0, 4), ['estado', 'ESTADO'], ...AG_COLS.slice(4)].map(([k, l]) => ({label: l, get: r => k === 'estado' ? estadoDe(r) : k === 'data' ? fmtY(r.data) : k === 'dataRegisto' ? fmtDTs(r.dataRegisto) : r[k]}))), 'text/csv;charset=utf-8'); };
   $('#bkWipe').onclick = async () => {
     const v = await promptDlg('Apagar todos os dados', 'Os registos serão apagados para toda a equipa. Escreva APAGAR para confirmar:');
@@ -7028,7 +7076,7 @@ function ocupantesDia(s) { return HORARIOS.filter(h => { const o = ocupante(s, h
 function editarUtilizador(u) {
   const novo = !u; u = u || {};
   const m = modal({title: novo ? 'Adicionar utilizador' : 'Editar utilizador', body: `<div class="fg">
-    <div class="f"><label>Utilizador (login)</label><input class="in" id="eLogin" value="${esc(u.utilizador)}"></div>
+    <div class="f"><label>Utilizador (login)</label><input class="in" id="eLogin" value="${esc(u.utilizador)}" ${novo ? '' : 'readonly'}></div>
     <div class="f"><label>Nome completo</label><input class="in" id="eNome" value="${esc(u.nome)}"></div>
     <div class="f full"><label>Email</label><input class="in" id="eEmail" value="${esc(u.email)}"></div></div>`,
     actions: [{label: 'Cancelar'}, {label: 'Gravar', cls: 'pri', onClick: async close => {
@@ -7162,6 +7210,20 @@ async function exportarCopia() {
   download(`CIGMA_Remocoes_copia_${localStr().slice(0, 16).replace(/[T:]/g, '-')}.json`, JSON.stringify(document), 'application/json');
 }
 
+async function importarJSON() {
+  const files = await pickFile('.json,application/json'); if (!files.length) return;
+  let source;
+  try { source = JSON.parse(await files[0].text()); } catch (error) { return toast('O ficheiro JSON é inválido.', 'err'); }
+  const data = source?.dados || source;
+  if (!data || !Array.isArray(data.agend)) return toast('O JSON deve conter a lista agend (diretamente ou no objeto dados).', 'err');
+  if (data.utilizadores !== undefined && !Array.isArray(data.utilizadores)) return toast('A lista de utilizadores é inválida.', 'err');
+  const operators = new Set([...(data.utilizadores || []).map(u => norm(u.utilizador)), ...data.agend.map(r => norm(r.utilizador || ''))].filter(u => u && u !== 'pedido_publico'));
+  if (!await confirmDlg(`Importar ${data.agend.length} registo(s) e ${operators.size} operador(es) de <b>${esc(files[0].name)}</b>?<br><br>Os registos novos serão acrescentados e os importados serão atualizados. As alterações locais serão preservadas. As contas em falta serão criadas sem palavra-passe local e sem permissões de administrador.`, {ok: 'Importar JSON', title: 'Importar de .json'})) return;
+  const sections = ['agend', 'utilizadores', 'feriados', 'impressoes', 'alertas'].filter(key => Array.isArray(data[key]));
+  if (!await DB.importData(data, 'upsert', sections)) return;
+  toast('JSON importado. Diretório de operadores e contas atualizados.'); render();
+}
+
 async function restaurarCopia() {
   const fs = await pickFile('.json,application/json'); if (!fs.length) return;
   let j; try { j = JSON.parse(await fs[0].text()); } catch (e) { return toast('Ficheiro inválido.', 'err'); }
@@ -7218,6 +7280,11 @@ function initNotas() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#notasDrawer').classList.contains('on') && !$('.ov')) fecharAlertas(); });
 }
 
+</script>
+<script src="/js/request-notifications.js"></script>
+<script src="/js/email-notifications.js"></script>
+<script src="/js/notification-template-manager.js"></script>
+<script>
 /* =====================================================================
    ARRANQUE
    ===================================================================== */

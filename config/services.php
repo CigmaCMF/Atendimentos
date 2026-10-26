@@ -44,6 +44,16 @@ return [
         'enabled' => (bool) env('LOCAL_TEST_ADMIN_ENABLED', false),
     ],
 
+    'sms' => [
+        'url' => env('SMS_API_URL', ''),
+        'app_id' => (int) env('SMS_APP_ID', 7),
+        'app_key' => env('SMS_APP_KEY', ''),
+        'context_id' => (int) env('SMS_CONTEXT_ID', 1),
+        'mock_only' => (bool) env('SMS_API_MOCK_ONLY', true),
+        'webhook_token' => env('SMS_WEBHOOK_TOKEN', ''),
+        'webhook_url' => env('SMS_WEBHOOK_URL', ''),
+    ],
+
     'entities' => [
         'url' => env('ENTITIES_API_URL', 'https://cmfentidades-api.funchal.pt/api/v1/entity/search?include=contacts,emails,addresses.conc,addresses.freg,addresses.postalCode'),
         'token' => env('ENTITIES_API_TOKEN', ''),

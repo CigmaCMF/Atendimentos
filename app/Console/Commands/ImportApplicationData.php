@@ -25,7 +25,7 @@ class ImportApplicationData extends Command
             $this->line(json_encode($importer->dryRun($document), JSON_THROW_ON_ERROR));
         } else {
             $result = DB::transaction(function () use ($importer, $document): array {
-                DB::table('application_settings')->where('key', 'system.data_lock')->lockForUpdate()->first();
+                DB::table('application_locks')->where('name', 'data')->lockForUpdate()->first();
 
                 return $importer->import($document, preserveEdits: true);
             });

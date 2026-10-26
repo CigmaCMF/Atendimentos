@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class LoginController extends Controller
@@ -33,6 +32,7 @@ class LoginController extends Controller
             && config('services.local_test_admin.enabled')
             && mb_strtolower($username) === 'admin'
             && $user
+            && $user->password !== null
             && Hash::check($credentials['password'], $user->password);
 
         if (! $localTestLogin) {
@@ -60,17 +60,10 @@ class LoginController extends Controller
         }
 
         if (! $user) {
-            $operator = DB::table('operators')->whereRaw('LOWER(username) = ?', [mb_strtolower($username)])->first();
             $user = new User;
             $user->username = $username;
-            $user->name = $operator?->name ?: $username;
-            $user->email = $operator?->email;
-            $user->password = Hash::make(Str::random(64));
+            $user->name = $username;
             $user->save();
-
-            if ($operator) {
-                DB::table('operators')->where('id', $operator->id)->update(['user_id' => $user->id, 'updated_at' => now()]);
-            }
         }
 
         if (! $user->active) {

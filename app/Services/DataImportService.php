@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Appointment;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -39,7 +41,7 @@ class DataImportService
                 $counts['service_requests']++;
             }
             if (! $this->validDate($row['data'] ?? null) || ! $this->slotRange($row['horario'] ?? null)) {
-                $unmappedTimes[] = (int) $row['id'];
+                $unmappedTimes[] = $row['id'];
             }
         }
 
@@ -47,7 +49,7 @@ class DataImportService
             'counts' => $counts,
             'unmapped_time_row_ids' => $unmappedTimes,
             'invalid_agenda_ids' => $idErrors,
-            'will_import_settings' => count($this->safeSettings($data['config'] ?? [])) + (trim((string) ($data['notas'] ?? '')) !== '' ? 1 : 0),
+            'will_import_settings' => count($this->safeSettings($data['config'] ?? [])),
         ];
     }
 
@@ -62,262 +64,188 @@ class DataImportService
         }
 
         return DB::transaction(function () use ($data, $preview, $preserveEdits): array {
-            $counts = [
-                'operators' => 0, 'service_requests' => 0, 'appointments' => 0,
-                'appointment_slots' => 0, 'holidays' => 0, 'print_logs' => 0,
-                'request_events' => 0, 'settings' => 0, 'announcements' => 0, 'maintained' => 0,
-            ];
-
-            foreach ($data['utilizadores'] as $operator) {
-                if (! is_array($operator) || ! is_scalar($operator['id'] ?? null)) {
-                    continue;
-                }
-                $existingOperator = DB::table('operators')->where('record_key', (string) $operator['id'])->first() ?? DB::table('operators')->where('legacy_key', 'utilizadores:'.$operator['id'])->first();
-                if ($preserveEdits && $existingOperator && $existingOperator->import_version !== null && $existingOperator->row_version > $existingOperator->import_version) {
+            DB::table('application_locks')->where('name', 'data')->lockForUpdate()->first();
+            $counts = ['operators' => 0, 'service_requests' => 0, 'appointments' => 0, 'holidays' => 0, 'print_logs' => 0, 'appointment_events' => 0, 'settings' => 0, 'announcements' => 0, 'maintained' => 0, 'expired_skipped' => 0];
+            foreach ($data['utilizadores'] as $row) {
+                $existing = DB::table('users')->where('username', mb_strtolower(trim($row['utilizador'])))->first();
+                if ($this->maintained($existing?->is_operator ? $existing : null, $preserveEdits)) {
                     $counts['maintained']++;
 
                     continue;
                 }
-                DB::table('operators')->updateOrInsert(
-                    $existingOperator ? ['id' => $existingOperator->id] : ['record_key' => (string) $operator['id']],
-                    [
-                        'legacy_key' => 'utilizadores:'.$operator['id'],
-                        'record_key' => (string) $operator['id'],
-                        'row_version' => ($existingOperator?->row_version ?? 0) + 1, 'import_version' => ($existingOperator?->row_version ?? 0) + 1,
-                        'username' => (string) ($operator['utilizador'] ?? 'legacy-'.$operator['id']),
-                        'name' => $this->nullableString($operator['nome'] ?? null),
-                        'email' => $this->nullableString($operator['email'] ?? null),
-                        'updated_at' => now(), 'created_at' => $this->createdAt($operator['_c'] ?? null),
-                    ],
-                );
+                abort_if(DB::table('users')->where('public_id', $row['id'])->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))->exists(), 422, 'Identificador de utilizador já atribuído a outro login.');
+                $email = $this->nullableString($row['email'] ?? null);
+                abort_if($email && DB::table('users')->where('email', $email)->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))->exists(), 422, 'Email já atribuído a outro login.');
+                $user = $this->identity($row['utilizador'], $row['nome'] ?? null, $row['email'] ?? null);
+                DB::table('users')->where('id', $user)->update([
+                    'public_id' => str_starts_with((string) $row['id'], 'json-user:') && $existing ? $existing->public_id : $row['id'], 'is_operator' => true,
+                    'name' => str_starts_with((string) $row['id'], 'json-user:') && $existing ? $existing->name : ($this->nullableString($row['nome'] ?? null) ?? $row['utilizador']),
+                    'email' => str_starts_with((string) $row['id'], 'json-user:') && $existing ? $existing->email : $this->nullableString($row['email'] ?? null),
+                    'row_version' => ($existing?->row_version ?? 0) + 1, 'imported_version' => ($existing?->row_version ?? 0) + 1,
+                    'updated_at' => now(),
+                ]);
                 $counts['operators']++;
             }
-
-            $operatorIds = DB::table('operators')->pluck('id', 'username')->all();
-            $slotIds = DB::table('schedule_slots')->get(['id', 'service_date', 'starts_at'])
-                ->mapWithKeys(fn ($slot) => [$slot->service_date.'|'.substr($slot->starts_at, 0, 5) => $slot->id])->all();
-            $now = now();
-
-            foreach ($data['feriados'] as $holiday) {
-                if (! is_array($holiday) || ! is_scalar($holiday['id'] ?? null) || ! $this->validDate($holiday['data'] ?? null)) {
-                    continue;
-                }
-                $existingHoliday = DB::table('holidays')->where('record_key', (string) $holiday['id'])->first() ?? DB::table('holidays')->where('holiday_date', $holiday['data'])->first();
-                if ($preserveEdits && $existingHoliday && $existingHoliday->import_version !== null && $existingHoliday->row_version > $existingHoliday->import_version) {
+            foreach ($data['feriados'] as $row) {
+                $old = DB::table('holidays')->where('public_id', $row['id'])->first() ?? DB::table('holidays')->where('holiday_date', $row['data'])->first();
+                if ($this->maintained($old, $preserveEdits)) {
                     $counts['maintained']++;
 
                     continue;
                 }
-                DB::table('holidays')->updateOrInsert(
-                    $existingHoliday ? ['id' => $existingHoliday->id] : ['record_key' => (string) $holiday['id']],
-                    [
-                        'legacy_key' => 'feriados:'.$holiday['id'],
-                        'record_key' => (string) $holiday['id'],
-                        'row_version' => ($existingHoliday?->row_version ?? 0) + 1, 'import_version' => ($existingHoliday?->row_version ?? 0) + 1,
-                        'holiday_date' => substr($holiday['data'], 0, 10),
-                        'description' => (string) ($holiday['desc'] ?? 'Feriado'),
-                        'created_at' => $this->createdAt($holiday['_c'] ?? null), 'updated_at' => $now,
-                    ],
-                );
+                $this->upsert('holidays', $row, ['holiday_date' => $row['data'], 'description' => $row['desc'] ?? 'Feriado'], $old);
                 $counts['holidays']++;
             }
-
             $groupRequests = [];
             foreach ($data['agend'] as $row) {
-                $legacyId = is_numeric($row['id']) ? (int) $row['id'] : null;
-                $sourceKey = 'agend:'.$row['id'];
-                $date = substr((string) $row['data'], 0, 10);
-                $code = trim((string) ($row['codigo'] ?? ''));
-                $service = trim((string) ($row['servico'] ?? ''));
-                $range = $this->slotRange($row['horario']);
-                $classification = $this->appointmentState($row);
-                $requestId = null;
-                $existingAppointment = DB::table('appointments')->where('record_key', (string) $row['id'])->first() ?? DB::table('appointments')->where('legacy_key', $sourceKey)->first();
-
-                if ($preserveEdits && $existingAppointment && $existingAppointment->import_version !== null && $existingAppointment->row_version > $existingAppointment->import_version) {
+                $old = DB::table('appointments')->where('public_id', $row['id'])->first();
+                $request = $old?->service_request_id ? DB::table('service_requests')->find($old->service_request_id) : null;
+                if ($this->maintained($old, $preserveEdits) || $this->maintained($request, $preserveEdits)) {
+                    if (! empty($row['grupo']) && $old->service_request_id) {
+                        $groupRequests[$row['grupo']] = $old->service_request_id;
+                    }
                     $counts['maintained']++;
 
                     continue;
                 }
+                $state = $this->appointmentState($row);
+                abort_if($old?->service_request_id && $state['type'] !== 'collection', 422, 'Um pedido confirmado não pode ser substituído por uma reserva ou tolerância.');
+                if (in_array($state['type'], ['hold', 'reservation'], true) && $state['appointment_status'] === 'expired') {
+                    $counts['expired_skipped']++;
+
+                    continue;
+                }
+                $date = $row['data'];
+                DB::table('service_days')->insertOrIgnore(['date' => $date]);
+                $group = ($row['grupo'] ?? null) ?: null;
+                $actor = $this->identity($row['utilizador'] ?? null);
+                if ($group) {
+                    DB::table('booking_groups')->insertOrIgnore(['id' => $group, 'created_by_user_id' => $actor, 'created_at' => now()]);
+                }
+                $requestId = null;
                 if (! $this->isNonRequest($row)) {
-                    $group = trim((string) ($row['grupo'] ?? ''));
-                    $sharedRequestId = $existingAppointment?->service_request_id ?? ($group !== '' ? ($groupRequests[$group] ?? null) : null);
-                    $requestKey = $sharedRequestId ? ['id' => $sharedRequestId] : ['legacy_key' => $sourceKey];
-                    $requestVersion = (int) DB::table('service_requests')->where($requestKey)->value('row_version');
-                    DB::table('service_requests')->updateOrInsert(
-                        $requestKey,
-                        [
-                            'legacy_id' => $legacyId,
-                            'request_code' => $code,
-                            'row_version' => $requestVersion + 1,
-                            'status' => $classification['request_status'],
-                            'applicant_name' => $this->nullableString($row['nome'] ?? null) ?? '[Sem nome no registo legado]',
-                            'nif' => $this->nullableString($row['nif'] ?? null),
-                            'phone' => $this->nullableString($row['telefone'] ?? null),
-                            'email' => $this->nullableString($row['email'] ?? null),
-                            'address' => $this->nullableString($row['morada'] ?? null),
-                            'parish' => $this->nullableString($row['freguesia'] ?? null),
-                            'requested_items' => $this->nullableString($row['objetos'] ?? null),
-                            'service_type' => 'Remoção a pedido',
-                            'reason' => $this->nullableString($row['motivo'] ?? null),
-                            'notes' => $this->nullableString($row['obs'] ?? null),
-                            'submitted_at' => $this->timestamp($row['dataRegisto'] ?? null),
-                            'created_at' => $this->createdAt($row['_c'] ?? null), 'updated_at' => $now,
-                        ],
-                    );
-                    $requestId = DB::table('service_requests')->where($requestKey)->value('id');
-                    if ($group !== '') {
+                    $requestId = $old?->service_request_id ?? ($group ? ($groupRequests[$group] ?? null) : null);
+                    $fields = [];
+                    foreach (AgendaService::REQUEST_FIELDS as $field => $column) {
+                        $fields[$column] = $this->nullableString($row[$field] ?? null);
+                    }
+                    $fields['applicant_name'] ??= '[Sem nome no ficheiro]';
+                    $fields['request_code'] = trim($row['codigo']);
+                    $fields += ['submitted_at' => $this->timestamp($row['dataRegisto'] ?? null), 'submission_channel' => ($row['utilizador'] ?? '') === 'pedido_publico' ? 'public' : 'imported', 'updated_at' => now()];
+                    if ($requestId) {
+                        $version = (int) DB::table('service_requests')->where('id', $requestId)->value('row_version') + 1;
+                        DB::table('service_requests')->where('id', $requestId)->update($fields + ['row_version' => $version, 'imported_version' => $version]);
+                    } else {
+                        $requestId = DB::table('service_requests')->insertGetId($fields + ['imported_version' => 1, 'created_by_user_id' => $actor, 'created_at' => $this->createdAt($row['_t0'] ?? null)]);
+                    }
+                    if ($group) {
                         $groupRequests[$group] = $requestId;
                     }
                     $counts['service_requests']++;
                 }
-
-                $appointmentKey = $sourceKey;
-                $holdExpiresAt = $classification['hold_expires_at'];
-                DB::table('appointments')->updateOrInsert(
-                    $existingAppointment ? ['id' => $existingAppointment->id] : ['record_key' => (string) $row['id']],
-                    [
-                        'legacy_id' => $legacyId,
-                        'record_key' => (string) ($row['id']),
-                        'row_version' => ($existingAppointment?->row_version ?? 0) + 1,
-                        'import_version' => ($existingAppointment?->row_version ?? 0) + 1,
-                        'service_date' => $date,
-                        'starts_at' => $range[0].':00',
-                        'ends_at' => $range[1].':00',
-                        'reference_code' => $code,
-                        'outcome' => $service,
-                        'outcome_reason' => $row['motivo'] ?? '',
-                        'operator_login' => $row['utilizador'] ?? '',
-                        'registered_at' => $this->timestamp($row['dataRegisto'] ?? null),
-                        'history_text' => $row['historico'] ?? '',
-                        'group_key' => $row['grupo'] ?? null,
-                        'session_key' => $row['sid'] ?? null,
-                        'is_bank' => (bool) ($row['bdp'] ?? false),
-                        'exception_reason' => $row['excecao'] ?? null,
-                        'source_reference' => ! empty($row['_acc']) ? (string) $row['id'] : null,
-                        'source_imported_at' => $now,
-                        'created_by_user_id' => DB::table('users')->where('username', $row['utilizador'] ?? '')->value('id'),
-                        'deleted_at' => null,
-                        'service_request_id' => $requestId,
-                        'type' => $classification['type'],
-                        'status' => $classification['appointment_status'],
-                        'group_uuid' => null,
-                        'hold_expires_at' => $holdExpiresAt,
-                        'updated_at' => $now,
-                        'created_at' => $this->createdAt($row['_c'] ?? null),
-                    ],
-                );
-                $appointmentId = DB::table('appointments')->where('record_key', (string) $row['id'])->value('id');
+                $outcome = $row['servico'] ?? '';
+                [$start, $end] = $this->slotRange($row['horario']);
+                $id = $this->upsert('appointments', $row, [
+                    'service_request_id' => $requestId, 'service_date' => $date, 'starts_at' => $start.':00', 'ends_at' => $end.':00',
+                    'type' => $state['type'], 'status' => $state['appointment_status'],
+                    'cancellation_type' => match ($outcome) {
+                        'Cancelado pelo Munícipe' => 'citizen', 'Cancelado pelo Departamento' => 'department', 'Outro' => 'other', default => $state['appointment_status'] === 'cancelled' ? 'other' : null,
+                    },
+                    'resolution_reason' => $this->nullableString($row['motivo'] ?? null),
+                    'closure_code' => in_array($state['type'], ['tolerance', 'blocked'], true) ? $row['codigo'] : null,
+                    'registered_at' => $this->timestamp($row['dataRegisto'] ?? null), 'hold_expires_at' => $state['hold_expires_at'], 'session_key' => $row['sid'] ?? null,
+                    'booking_group_id' => $group, 'is_bank' => (bool) ($row['bdp'] ?? false), 'exception_reason' => $row['excecao'] ?? null,
+                    'imported_from_access' => ! empty($row['_acc']),
+                    'created_by_user_id' => $actor, 'deleted_at' => null,
+                ], $old);
+                $history = trim((string) ($row['historico'] ?? ''));
+                DB::table('appointment_events')->where('appointment_id', $id)->delete();
+                if ($history !== '') {
+                    DB::table('appointment_events')->insert(['appointment_id' => $id, 'actor_user_id' => $actor, 'event_type' => 'imported', 'message' => $history, 'occurred_at' => $this->timestamp($row['dataRegisto'] ?? null) ?? now()]);
+                    $counts['appointment_events']++;
+                }
                 $counts['appointments']++;
-                DB::table('appointment_slots')->where('appointment_id', $appointmentId)->delete();
-
-                foreach ($this->slotTimes($range) as [$start, $end]) {
-                    $slotKey = $date.'|'.$start;
-                    if (! isset($slotIds[$slotKey])) {
-                        DB::table('schedule_slots')->insertOrIgnore([
-                            'service_date' => $date, 'starts_at' => $start.':00', 'ends_at' => $end.':00',
-                            'created_at' => $now, 'updated_at' => $now,
-                        ]);
-                        $slotIds[$slotKey] = DB::table('schedule_slots')->where('service_date', $date)
-                            ->where('starts_at', $start.':00')->value('id');
-                    }
-                    DB::table('appointment_slots')->insertOrIgnore([
-                        'appointment_id' => $appointmentId, 'schedule_slot_id' => $slotIds[$slotKey],
-                        'created_at' => $now, 'updated_at' => $now,
-                    ]);
-                    $counts['appointment_slots']++;
-                }
-
-                $eventKey = 'agend-history:'.$row['id'];
-                DB::table('request_events')->updateOrInsert(
-                    ['legacy_key' => $eventKey],
-                    [
-                        'legacy_id' => $legacyId,
-                        'service_request_id' => $requestId,
-                        'appointment_id' => $appointmentId,
-                        'actor_user_id' => null,
-                        'operator_id' => $operatorIds[(string) ($row['utilizador'] ?? '')] ?? null,
-                        'event_type' => 'legacy_import',
-                        'event_at' => $this->timestamp($row['dataRegisto'] ?? null) ?? CarbonImmutable::parse($date),
-                        'payload' => json_encode([
-                            'history' => $row['historico'] ?? null,
-                            'legacy_status_value' => $service,
-                            'legacy_reason' => $row['motivo'] ?? null,
-                            'operator_login' => $row['utilizador'] ?? null,
-                        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                        'updated_at' => $now, 'created_at' => $this->createdAt($row['_c'] ?? null),
-                    ],
-                );
-                $counts['request_events']++;
             }
-
-            foreach ($data['impressoes'] as $print) {
-                if (! is_array($print) || ! is_scalar($print['id'] ?? null)) {
-                    continue;
-                }
-                $existingPrint = DB::table('print_logs')->where('record_key', (string) $print['id'])->first() ?? (is_numeric($print['id']) ? DB::table('print_logs')->where('legacy_id', (int) $print['id'])->first() : null);
-                DB::table('print_logs')->updateOrInsert(
-                    $existingPrint ? ['id' => $existingPrint->id] : ['record_key' => (string) $print['id']],
-                    [
-                        'record_key' => (string) $print['id'],
-                        'row_version' => ($existingPrint?->row_version ?? 0) + 1,
-                        'printed_date' => $this->validDate($print['data'] ?? null) ? substr($print['data'], 0, 10) : null,
-                        'printed_at' => $this->timestamp($print['em'] ?? null),
-                        'file_name' => $this->nullableString($print['ficheiro'] ?? null),
-                        'location' => $print['onde'] ?? null,
-                        'operator_name' => $this->nullableString($print['por'] ?? null),
-                        'operator_id' => $operatorIds[(string) ($print['por'] ?? '')] ?? null,
-                        'user_id' => null,
-                        'created_at' => $this->createdAt($print['_c'] ?? null), 'updated_at' => $now,
-                    ],
-                );
-                $counts['print_logs']++;
-            }
-
-            $settings = $this->safeSettings($data['config'] ?? []);
-            if (trim((string) ($data['notas'] ?? '')) !== '') {
-                $settings['notas'] = (string) $data['notas'];
-            }
-            foreach ($settings as $key => $value) {
-                $existing = DB::table('application_settings')->where('key', $key)->first();
-                if ($preserveEdits && $existing && $existing->import_version !== null && $existing->row_version > $existing->import_version) {
+            foreach ($data['impressoes'] as $row) {
+                $old = DB::table('print_logs')->where('public_id', $row['id'])->first();
+                if ($this->maintained($old, $preserveEdits)) {
                     $counts['maintained']++;
 
                     continue;
                 }
-                $version = ($existing?->row_version ?? 0) + 1;
-                DB::table('application_settings')->updateOrInsert(
-                    ['key' => $key],
-                    ['value' => json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'row_version' => $version, 'import_version' => $version, 'updated_at' => $now, 'created_at' => $existing?->created_at ?? $now],
-                );
-                $counts['settings']++;
+                $date = $this->validDate($row['data'] ?? null) ? $row['data'] : null;
+                if ($date) {
+                    DB::table('service_days')->insertOrIgnore(['date' => $date]);
+                }
+                $documentId = $row['documento'] ?? null;
+                if ($documentId && ! DB::table('documents')->where('id', $documentId)->where('service_date', $date)->where('kind', 'service_sheet')->exists()) {
+                    $documentId = null;
+                }
+                $this->upsert('print_logs', $row, [
+                    'printed_date' => $date, 'printed_at' => $this->timestamp($row['em'] ?? null), 'file_name' => $this->nullableString($row['ficheiro'] ?? null),
+                    'location' => $row['onde'] ?? null, 'user_id' => $this->identity($row['por'] ?? null), 'document_id' => $documentId,
+                ], $old);
+                $counts['print_logs']++;
             }
+            foreach ($this->safeSettings($data['config'] ?? []) as $key => $value) {
+                $old = DB::table('application_settings')->where('key', $key)->first();
+                if ($this->maintained($old, $preserveEdits)) {
+                    $counts['maintained']++;
 
-            foreach ($data['alertas'] as $alert) {
-                if (! is_array($alert) || empty($alert['id']) || trim((string) ($alert['texto'] ?? $alert['mensagem'] ?? $alert['message'] ?? '')) === '') {
                     continue;
                 }
-                DB::table('announcements')->updateOrInsert(
-                    ['record_key' => (string) $alert['id']],
-                    [
-                        'message' => (string) ($alert['texto'] ?? $alert['mensagem'] ?? $alert['message']),
-                        'starts_on' => ($alert['inicio'] ?? '') ?: null,
-                        'ends_on' => ($alert['fim'] ?? '') ?: null,
-                        'important' => (bool) ($alert['importante'] ?? false),
-                        'author_login' => $alert['autor'] ?? null,
-                        'author_name' => $alert['autorNome'] ?? null,
-                        'created_by_user_id' => null,
-                        'created_at' => $this->timestamp($alert['criado'] ?? null) ?? now(),
-                        'updated_at' => $now,
-                    ],
-                );
+                $version = ($old?->row_version ?? 0) + 1;
+                DB::table('application_settings')->updateOrInsert(['key' => $key], [
+                    'value' => json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'row_version' => $version, 'imported_version' => $version,
+                    'created_at' => $old?->created_at ?? now(), 'updated_at' => now(),
+                ]);
+                $counts['settings']++;
+            }
+            foreach ($data['alertas'] as $row) {
+                $old = DB::table('announcements')->where('public_id', $row['id'])->first();
+                if ($this->maintained($old, $preserveEdits)) {
+                    $counts['maintained']++;
+
+                    continue;
+                }
+                $this->upsert('announcements', $row, [
+                    'message' => $row['texto'] ?? $row['mensagem'] ?? $row['message'] ?? '', 'starts_on' => ($row['inicio'] ?? '') ?: null,
+                    'ends_on' => ($row['fim'] ?? '') ?: null, 'important' => (bool) ($row['importante'] ?? false),
+                    'created_by_user_id' => $this->identity($row['autor'] ?? null, $row['autorNome'] ?? null),
+                ], $old);
                 $counts['announcements']++;
             }
-
-            DB::table('application_changes')->insert(['resource' => 'import', 'created_at' => now()]);
+            app(AgendaService::class)->changed();
 
             return ['imported' => $counts, 'preview' => $preview];
         }, attempts: 3);
+    }
+
+    private function maintained(?object $row, bool $preserveEdits): bool
+    {
+        return $preserveEdits && $row && ($row->imported_version === null || $row->row_version > $row->imported_version);
+    }
+
+    private function upsert(string $table, array $row, array $values, ?object $old): int
+    {
+        $values += ['public_id' => $row['id'], 'row_version' => ($old?->row_version ?? 0) + 1, 'imported_version' => ($old?->row_version ?? 0) + 1, 'updated_at' => now()];
+        if ($old) {
+            DB::table($table)->where('id', $old->id)->update($values);
+
+            return $old->id;
+        }
+
+        return DB::table($table)->insertGetId($values + ['created_at' => $this->createdAt($row['_t0'] ?? null)]);
+    }
+
+    private function identity(?string $username, ?string $name = null, ?string $email = null): ?int
+    {
+        $username = mb_strtolower(trim((string) $username));
+        if ($username === '' || $username === 'pedido_publico') {
+            return null;
+        }
+
+        return User::query()->firstOrCreate(['username' => $username], ['name' => $name ?: $username, 'email' => $email ?: null])->id;
     }
 
     private function data(array $document): array
@@ -349,6 +277,17 @@ class DataImportService
             }
             unset($record);
         }
+        $operatorLogins = [];
+        foreach ($data['utilizadores'] as $operator) {
+            $operatorLogins[mb_strtolower(trim((string) ($operator['utilizador'] ?? '')))] = true;
+        }
+        foreach ($data['agend'] as $appointment) {
+            $login = mb_strtolower(trim((string) ($appointment['utilizador'] ?? '')));
+            if ($login !== '' && $login !== 'pedido_publico' && ! isset($operatorLogins[$login])) {
+                $data['utilizadores'][] = ['id' => 'json-user:'.hash('sha256', $login), 'utilizador' => $login, 'nome' => $login];
+                $operatorLogins[$login] = true;
+            }
+        }
         if (isset($data['config']['precoAno']) && is_scalar($data['config']['precoAno'])) {
             $data['config']['precoAno'] = (string) $data['config']['precoAno'];
         }
@@ -356,6 +295,15 @@ class DataImportService
             'config' => ['sometimes', 'array'],
             ...collect(ApplicationDataService::CONFIG_RULES)->mapWithKeys(fn (array $rules, string $key): array => ['config.'.$key => $rules])->all(),
             'agend.*.id' => ['required', 'distinct'],
+            'agend.*.grupo' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'agend.*.sid' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'agend.*.utilizador' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'agend.*.historico' => ['sometimes', 'nullable', 'string', 'max:60000'],
+            'agend.*.excecao' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'feriados.*.id' => ['required', 'distinct'],
+            'utilizadores.*.id' => ['required', 'distinct'],
+            'impressoes.*.id' => ['required', 'distinct'],
+            'alertas.*.id' => ['required', 'distinct'],
             'agend.*.data' => ['required', 'date_format:Y-m-d'],
             'agend.*.codigo' => ['required', 'string', 'max:80'],
             'agend.*.nome' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -366,7 +314,16 @@ class DataImportService
             'agend.*.servico' => ['sometimes', 'nullable', 'string', 'max:100'],
             'feriados.*.data' => ['required', 'date_format:Y-m-d', 'distinct'],
             'feriados.*.desc' => ['sometimes', 'string', 'max:255'],
-            'utilizadores.*.utilizador' => ['required', 'string', 'max:255'],
+            'utilizadores.*.utilizador' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
+            'utilizadores.*.nome' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'utilizadores.*.email' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'impressoes.*.ficheiro' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'impressoes.*.onde' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'impressoes.*.por' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'alertas.*.autor' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'alertas.*.autorNome' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'alertas.*.inicio' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'alertas.*.fim' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'alertas.*.texto' => ['sometimes', 'string', 'max:10000'],
         ])->validate();
 
@@ -375,12 +332,7 @@ class DataImportService
 
     private function isNonRequest(array $row): bool
     {
-        $code = trim((string) ($row['codigo'] ?? ''));
-
-        return in_array($code, ['A agendar', 'Reserva', 'TOLERÂNCIA'], true)
-            || str_starts_with($code, 'FNC-TOLERÂNCIA-')
-            || str_starts_with($code, 'FNC-FERIADO-')
-            || str_starts_with($code, 'FNC-_-');
+        return Appointment::typeForCode(trim((string) ($row['codigo'] ?? ''))) !== 'collection';
     }
 
     private function appointmentState(array $row): array
@@ -391,13 +343,13 @@ class DataImportService
         $now = CarbonImmutable::now();
 
         if ($code === 'A agendar') {
-            $expires = $this->millisecondDate($row['_t0'] ?? null)?->addMinutes(6)
+            $expires = $this->millisecondDate($row['ate'] ?? null) ?? $this->millisecondDate($row['_t0'] ?? null)?->addMinutes(6)
                 ?? $this->millisecondDate($row['_m'] ?? null)?->addMinutes(6);
 
             return ['type' => 'hold', 'appointment_status' => $expires && $expires->gt($now) ? 'held' : 'expired', 'request_status' => 'received', 'hold_expires_at' => $expires];
         }
         if ($code === 'Reserva') {
-            $expires = $createdAt?->addHour();
+            $expires = $this->millisecondDate($row['ate'] ?? null) ?? $createdAt?->addHour();
 
             return ['type' => 'reservation', 'appointment_status' => $expires && $expires->gt($now) ? 'reserved' : 'expired', 'request_status' => 'received', 'hold_expires_at' => $expires];
         }
@@ -440,21 +392,6 @@ class DataImportService
         return [$match[1], $match[2]];
     }
 
-    private function slotTimes(array $range): array
-    {
-        [$start, $end] = $range;
-        $slots = [];
-        $cursor = CarbonImmutable::createFromFormat('H:i', $start);
-        $finish = CarbonImmutable::createFromFormat('H:i', $end);
-        while ($cursor->lt($finish)) {
-            $next = $cursor->addHour();
-            $slots[] = [$cursor->format('H:i'), $next->format('H:i')];
-            $cursor = $next;
-        }
-
-        return $slots;
-    }
-
     private function safeSettings(array $config): array
     {
         return array_intersect_key($config, array_flip(ApplicationDataService::CONFIG_KEYS));
@@ -489,7 +426,7 @@ class DataImportService
 
     private function createdAt(mixed $value): CarbonImmutable
     {
-        return $this->timestamp($value) ?? CarbonImmutable::now(config('app.timezone'));
+        return $this->millisecondDate($value) ?? $this->timestamp($value) ?? CarbonImmutable::now(config('app.timezone'));
     }
 
     private function nullableString(mixed $value): ?string

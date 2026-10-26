@@ -1,76 +1,74 @@
 # Database schema
 
-The JSON snapshot contains `agend`, `feriados`, `impressoes`, `utilizadores`, `alertas`, notes, configuration, deletion markers, and sync metadata. `agend` currently contains 4,778 rows and mixes actual requests with schedule-slot records such as holds, reservations, and tolerances. The schema below separates these concepts while preserving legacy identifiers for import reconciliation.
+The application uses MariaDB and a fresh migration baseline. The original HTML/JSON and the superseded migrations are local rollback material under ignored `old/`; they are not runtime dependencies.
 
-## Core tables and relationships
+## Relationships
 
 ```mermaid
 erDiagram
+    USERS }o--o{ ROLES : role_user
     USERS ||--o{ SERVICE_REQUESTS : registers
-    USERS ||--o{ REQUEST_EVENTS : performs
-    SERVICE_REQUESTS ||--o{ REQUEST_EVENTS : has
-    SERVICE_REQUESTS ||--o{ APPOINTMENTS : receives
-    APPOINTMENTS ||--o{ APPOINTMENT_SLOTS : reserves
-    SCHEDULE_SLOTS ||--o{ APPOINTMENT_SLOTS : assigned_to
-    USERS ||--o{ PRINT_LOGS : records
+    SERVICE_REQUESTS ||--o{ APPOINTMENTS : schedules
+    SERVICE_DAYS ||--o{ APPOINTMENTS : contains
+    BOOKING_GROUPS o|--o{ APPOINTMENTS : groups
+    APPOINTMENTS ||--o{ APPOINTMENT_EVENTS : records
+    APPOINTMENTS ||--o| APPOINTMENT_EDIT_LOCKS : leases
+    USERS ||--o{ APPOINTMENT_EVENTS : performs
+    APPOINTMENTS o|--o{ DOCUMENTS : attaches
+    SERVICE_DAYS o|--o{ DOCUMENTS : archives
+    DOCUMENTS o|--o{ PRINT_LOGS : records
+    USERS ||--o{ PRINT_LOGS : prints
+    USERS ||--o{ ANNOUNCEMENTS : publishes
     USERS ||--o{ AUDIT_LOGS : performs
-    USERS ||--o{ DOCUMENTS : uploads
 ```
 
-### `users` and `operators`
+## Domain tables
 
-`users` contains LDAP-authenticated Laravel accounts, with unique login, name/email, password hash placeholder, active flag, and source `legacy_id`. The user import also preserves role labels and IDs in `legacy_roles` and `legacy_user_roles`; administrator membership is used for server-side authorization. `operators` preserves the legacy `utilizadores` directory (legacy id/key, login, name, email) and links matching usernames to `users`. The legacy user list has no passwords; authentication remains LDAP-only.
+| Table | Responsibility |
+| --- | --- |
+| `users` | A single identity per unique LDAP login; name, optional unique email, active flag, directory visibility, and optimistic version. LDAP accounts have a nullable password. Only the explicitly enabled local test administrator has a local password. |
+| `roles`, `role_user` | Named roles and their account memberships. Directory editing cannot change roles or activation. Removing a directory entry only clears `is_operator`. Login names are immutable through directory editing. |
+| `service_requests` | Applicant/contact/address snapshot for a request, requested items, notes, request code, submission channel/time, creator, and request version. Several appointments can share this row. Codes are indexed, but intentionally not unique: the workflow permits repeated codes. |
+| `service_days` | One date primary key per used service day. Its row is locked for booking concurrency; empty hourly inventory and a slot pivot are unnecessary. |
+| `booking_groups` | A stable group identifier and creator, including groups of temporary reservations before confirmation. |
+| `appointments` | Date/time interval, request and group references, category, lifecycle status, cancellation type/reason, registration time, temporary expiry/session, exception justification, and version. Closure labels are stored only for non-request closures; request codes come from the linked request. |
+| `appointment_events` | The single source of booking history: appointment, actor, event type, message, and occurrence time. Imported free-text history is retained as an imported event, without a second copy of applicant data. |
+| `appointment_edit_locks` | One expiring editor lease per appointment, with user and browser session. Temporary editor state is separate from business fields. |
+| `holidays` | Unique date and description. |
+| `announcements` | Message, date window, importance, creator, and version. Author details are obtained through the user relation. |
+| `documents` | Private file metadata, creator, and either a service-day or appointment foreign key. Bytes remain on the private storage disk. |
+| `print_logs` | Printing time, service date, actor, archive filename/location, optional private document link, and version. A log can describe a workstation copy even when no server document exists. |
 
-### `service_requests`
+`registered_at` records when an individual booking was registered or confirmed; `submitted_at` belongs to the request, and `created_at` records row creation. They have distinct meanings.
 
-One row per public request: nullable `legacy_id`, unique nullable `legacy_key`, external request `codigo` (indexed but not unique because the UI permits confirmed duplicates), applicant name, NIF, phone, email, address, parish, requested objects, service type, reason, notes, status, `submitted_at`, and timestamps. Index `codigo`, `nif`, `status`, and submission date. Preserve NIF as text.
+Applicant addresses remain request snapshots, so changing an entity's preferred address cannot rewrite past requests. NIF and phone are strings. Parish remains text because historical values and Entities data are not a fixed internal identifier catalogue.
 
-### `schedule_slots`
+## Infrastructure
 
-One row per concrete date/time slot generated from agenda rules. Fields: `id`, `service_date`, `starts_at`, `ends_at`, and timestamps. Enforce uniqueness on `(service_date, starts_at)` to prevent duplicate slot inventory.
+- `application_settings`: allowed configuration keys as a primary key, JSON value, update actor, and optimistic/import versions. No credentials, old snapshot markers, or fake lock settings.
+- `application_locks`: shared/exclusive coordination of bookings, imports, and configuration changes.
+- `application_revisions`: one monotonically increasing version for polling, updated atomically inside the write transaction. It replaces an ever-growing change table whose payload was never read.
+- `agenda_transactions`: UUID request ID, authenticated actor, request hash, committed JSON response, and creation time for safe retries.
+- `audit_logs`: authentication and administrative actions, actor, request context, and limited metadata.
+- Laravel sessions, cache, jobs, and Sanctum token tables remain for the configured framework services.
 
-### `appointments` and `appointment_slots`
+## Keys, constraints, and concurrency
 
-An appointment is the booking or reservation lifecycle record, linked to a request when one exists. Store type (`collection`, `tolerance`, `reservation`), state (`held`, `reserved`, `confirmed`, `cancelled`, `expired`), nullable `hold_expires_at`, nullable `group_uuid`, and timestamps. The join table connects an appointment to one or more schedule slots. A transaction must lock affected slots and reject a slot that already has an active appointment. Keep the join table history; enforce current exclusivity in transaction logic. Expire holds on the server; a browser timer is not authoritative.
+Internal relations use integer foreign keys. API resources have one required unique `public_id`; the existing string identifiers remain stable for bookmarks and import reconciliation. Newly created browser records use UUIDs. Duplicate `legacy_id`, `legacy_key`, and `record_key` columns have been removed.
 
-The import preserves repeated date/time rows as separate legacy appointments linked to the same unique schedule slot. This keeps the source history intact while making availability treat the slot as occupied. It does not silently choose a winner among legacy conflicts.
+MariaDB checks enforce hourly intervals within 08:00–14:00, category/status compatibility, a request reference for collection appointments, cancellation details, temporary expiry, announcement date order, and exactly one valid document ownership shape. Foreign keys protect referenced users, requests, groups, dates, and documents. Operational removal of bookings is a soft deletion; events and attachments remain attached.
 
-### `holidays`
+Booking transactions lock existing appointments/requests and the affected service days in a consistent order, check versions, reject overlapping active intervals, and commit grouped changes together. Historic imported overlaps remain visible; normal API writes cannot introduce a new overlap. A unique date/time index alone would not correctly handle cancelled bookings, expiring holds, or multi-hour intervals.
 
-Based on `feriados`: date, description, optional legacy id, and timestamps. Add a unique index on date.
+Indexes support calendar ranges, appointment state/category/date, exact request code and NIF searches, event retrieval, print order, and document ownership. The API loads history in one batched query only when details are requested.
 
-### `request_events`
+`row_version` prevents stale edits. `imported_version` records the last import version so a later upsert preserves application edits, including shared request edits made through another appointment. `imported_from_access` is a source flag used by the interface, not a duplicate identifier.
 
-Append-only request and scheduling history: nullable request and actor foreign keys, event type, event time, and JSON metadata. Import parseable `historico` entries; retain unparsed history as a source payload.
+## Seeders and imports
 
-### `print_logs`
+- `CoreSeeder`: required role names, application coordination row, and revision counter.
+- `TeamUserSeeder`: supplied staff identities and role memberships, idempotently, without fabricated passwords.
+- `DatabaseSeeder`: core/team setup and the optional local test administrator.
+- `LocalTestAdminSeeder`: local environment plus explicit configuration flag only; `admin` / `123`.
 
-Based on `impressoes`: printed date, timestamp, file name, location, operator, optional user foreign key, and nullable legacy id.
-
-### `announcements`
-
-Based on `alertas`: message, expiry, author, and timestamps. The current snapshot has no alert rows.
-
-### `application_settings`
-
-One row per setting key/value, with update timestamp and actor. Use it for agenda date bounds, daily slot limits, fees, public guidance, and operator links. Keep secrets out of settings and source control.
-
-### Operational metadata and private documents
-
-`application_changes` supplies a monotonic revision used for lightweight refresh polling. `agenda_transactions` records request IDs, request hashes, and committed responses so retrying a booking transaction does not duplicate history or appointments. `documents` stores private file ownership, paths, MIME types, names, and sizes; file bytes live on the private storage disk.
-
-Appointments carry stable `record_key` identifiers, operational dates/times, outcomes, history, server expiry, and optimistic `row_version`. Shared request fields have a separate version on `service_requests` so editing a different slot in the same group cannot overwrite a newer applicant change. Settings and directory resources are versioned too. A shared/exclusive settings lock coordinates bookings with configuration changes and imports.
-
-`legacy_application_states` is retained only as an upgrade archive. Runtime APIs read normalized tables and never replace a full JSON state. `audit_logs` records authenticated actions and public submissions without copying applicant details into audit metadata.
-
-## Import mapping and decisions
-
-- Map request-bearing `agend` rows to `service_requests` and booking records to `appointments`; connect active bookings to generated `schedule_slots` through `appointment_slots`.
-- Convert `A agendar` and `Reserva` to held/reserved appointments, carrying expiry and group identifier. Convert `TOLERÂNCIA` to an appointment type and feriado rows to holidays/blocked availability.
-- Generate availability from working days, date bounds, holidays, and slot rules; avoid persisting every future empty slot unless reporting requires it.
-- Preserve `legacy_id` and `_c` as reconciliation keys. Do not carry browser-session ids, file locks, deletion tombstones, or sync revisions into the database concurrency model.
-- The import command's dry-run reports row counts and unmapped agenda IDs/times without returning applicant data. The supplied source contains 4,778 agenda entries, 51 holidays, 32 operators, and 6 print logs. Keep the source JSON in restricted backup storage and out of Git.
-
-## Public API and data protection
-
-Limit public endpoints to submission and narrow availability reads; authenticate and authorize operator endpoints. Apply rate limits, server validation, audit logs, retention rules, TLS, and database backups. Transactions and slot locking must prevent double bookings.
+Migrations define structure; seeders define initial data. JSON/Access/CSV import is an authenticated administrative boundary that maps into this schema. There is no runtime snapshot table or one-time upgrade command. Expired temporary holds are not restored as active bookings. Back up MariaDB and private document storage together.

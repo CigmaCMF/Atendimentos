@@ -26,7 +26,7 @@ const RECORD_FIELDS = ['data', 'horario', 'codigo', 'servico', 'motivo', 'nif', 
 const RESOURCE_FIELDS = {
   agend: RECORD_FIELDS,
   feriados: ['data', 'desc'], utilizadores: ['utilizador', 'nome', 'email'],
-  impressoes: ['data', 'ficheiro', 'onde'], alertas: ['texto', 'inicio', 'fim', 'importante']
+  impressoes: ['data', 'ficheiro', 'onde', 'documento'], alertas: ['texto', 'inicio', 'fim', 'importante']
 };
 const recordData = (table, record) => Object.fromEntries(RESOURCE_FIELDS[table].filter(key => record[key] !== undefined).map(key => [key, record[key]]));
 const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
@@ -34,7 +34,7 @@ const DB = {
   d: null, revision: 0, saveTimer: null, saveDirty: false, saveBusy: false, saveError: '', inFlight: null,
   bases: Object.fromEntries(TABLES.map(table => [table, new Map()])), removed: Object.fromEntries(TABLES.map(table => [table, new Map()])),
   ranges: new Map(), detailPromises: new Map(), agendaRequest: null, metadata: {}, settingVersions: {}, configBase: {}, checking: false,
-  empty() { return {agend: [], feriados: [], impressoes: [], utilizadores: [], alertas: [], config: {...DEFAULT_CONFIG}, notas: '', locks: {}, del: {}, seq: {}}; },
+  empty() { return {agend: [], feriados: [], impressoes: [], utilizadores: [], alertas: [], config: {...DEFAULT_CONFIG}}; },
   normalize(data) { return {...this.empty(), ...data, config: {...DEFAULT_CONFIG, ...data?.config}}; },
   async load() {
     const result = await Api.get('/app/bootstrap');

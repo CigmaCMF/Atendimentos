@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\LegacyRole;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +16,7 @@ class AuditWorkflowTest extends TestCase
     private function administrator(): User
     {
         $user = User::factory()->create(['username' => 'audit-admin']);
-        $user->legacyRoles()->attach(LegacyRole::where('name', 'administrator')->firstOrFail());
+        $user->roles()->attach(Role::where('name', 'administrator')->firstOrFail());
 
         return $user;
     }
@@ -84,7 +84,7 @@ class AuditWorkflowTest extends TestCase
         $send([['type' => 'create', 'id' => 'team-reservation', 'data' => ['data' => '2026-10-26', 'horario' => '08:00 - 09:00', 'codigo' => 'Reserva']]], 'first')->assertOk();
         $this->actingAs($second);
         $send([['type' => 'update', 'id' => 'team-reservation', 'version' => 1, 'data' => ['codigo' => 'A agendar']]], 'second')->assertOk();
-        $this->assertDatabaseHas('appointments', ['record_key' => 'team-reservation', 'created_by_user_id' => $second->id, 'session_key' => 'second']);
+        $this->assertDatabaseHas('appointments', ['public_id' => 'team-reservation', 'created_by_user_id' => $second->id, 'session_key' => 'second']);
         $this->actingAs($first);
         $send([['type' => 'delete', 'id' => 'team-reservation', 'version' => 2]], 'first')->assertConflict();
     }
@@ -93,7 +93,7 @@ class AuditWorkflowTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $this->postJson('/api/app/resources/alertas', ['operations' => [['type' => 'create', 'id' => 'bad-period', 'data' => ['texto' => 'Test alert', 'inicio' => '2026-10-30', 'fim' => '2026-10-22']]]])->assertUnprocessable();
-        $this->assertDatabaseMissing('announcements', ['record_key' => 'bad-period']);
+        $this->assertDatabaseMissing('announcements', ['public_id' => 'bad-period']);
     }
 
     public function test_public_page_has_a_csrf_token_for_its_browser_api_requests(): void
@@ -107,11 +107,11 @@ class AuditWorkflowTest extends TestCase
         $this->postJson('/api/app/resources/utilizadores', ['operations' => [['type' => 'create', 'id' => 'keep-user', 'data' => ['utilizador' => 'keep-user']]]])->assertOk();
         $this->postJson('/api/app/resources/feriados', ['operations' => [['type' => 'create', 'id' => 'old-holiday', 'data' => ['data' => '2026-12-25', 'desc' => 'Existing holiday']]]])->assertOk();
         $this->postJson('/api/app/import', ['mode' => 'replace', 'resources' => ['agend', 'feriados'], 'dados' => ['agend' => [['id' => 'invalid', 'data' => 'bad', 'horario' => 'bad', 'codigo' => 'bad']], 'feriados' => []]])->assertUnprocessable();
-        $this->assertDatabaseHas('holidays', ['record_key' => 'old-holiday']);
+        $this->assertDatabaseHas('holidays', ['public_id' => 'old-holiday']);
         $this->postJson('/api/app/import', ['mode' => 'replace', 'resources' => ['agend', 'feriados'], 'dados' => ['agend' => [], 'feriados' => [['id' => 'new-holiday', 'data' => '2026-12-26', 'desc' => 'New holiday']]]])->assertOk();
-        $this->assertDatabaseMissing('holidays', ['record_key' => 'old-holiday']);
-        $this->assertDatabaseHas('holidays', ['record_key' => 'new-holiday']);
-        $this->assertDatabaseHas('operators', ['record_key' => 'keep-user']);
+        $this->assertDatabaseMissing('holidays', ['public_id' => 'old-holiday']);
+        $this->assertDatabaseHas('holidays', ['public_id' => 'new-holiday']);
+        $this->assertDatabaseHas('users', ['public_id' => 'keep-user']);
     }
 
     public function test_confirmed_request_cannot_clear_required_applicant_data_or_become_a_temporary_hold(): void

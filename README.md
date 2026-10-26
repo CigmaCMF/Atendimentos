@@ -17,7 +17,7 @@ Copy `.env.example` to `.env` and configure the application key, database, LDAP,
 
 ```sh
 docker compose -f docker/compose.yaml up -d --build
-docker compose -f docker/compose.yaml exec api php artisan migrate --force
+docker compose -f docker/compose.yaml exec api php artisan migrate --seed --force
 ```
 
 The container remains named `int_remocao_pedido`; its existing named storage/vendor volumes and external `cmf-local` network are preserved. MariaDB must be available on that network with the configured database/account. The local application uses port 42922, with health at `/api/health`.
@@ -26,7 +26,7 @@ For a fresh installation, install Composer dependencies and generate the applica
 
 ## Authentication and Entities
 
-`/` requires login; `/pedido` is the focused public request form. The management screens use ordinary Laravel web routes: `/agenda`, `/estatisticas`, `/precos-regras`, `/configuracao`, and `/registos/{key}`. They share the existing Blade interface and API client. Menu navigation performs a normal page load; agenda dates, list filters/pagination, and statistics periods are reflected in query parameters. Record links carry a validated local return URL. Browser Back/Forward and refresh therefore restore the selected screen without an additional frontend framework. Unsaved forms retain a leave-page warning; temporary holds and edit leases are released when leaving. LDAP authentication provisions a local user on first successful login. Imported roles control administrator access to configuration, holidays, directory management, backup, and restoration. Actions are recorded in `audit_logs`; request history is recorded in `request_events`.
+`/` requires login; `/pedido` is the focused public request form. The management screens use ordinary Laravel web routes: `/agenda`, `/estatisticas`, `/precos-regras`, `/configuracao`, and `/registos/{key}`. They share the existing Blade interface and API client. Menu navigation performs a normal page load; agenda dates, list filters/pagination, and statistics periods are reflected in query parameters. Record links carry a validated local return URL. Browser Back/Forward and refresh therefore restore the selected screen without an additional frontend framework. Unsaved forms retain a leave-page warning; temporary holds and edit leases are released when leaving. LDAP authentication provisions a local user on first successful login. Imported roles control administrator access to configuration, holidays, directory management, backup, and restoration. Actions are recorded in `audit_logs`; request history is recorded in `appointment_events`.
 
 Set `LDAP_API_URL` and `LDAP_API_DISABLE_SSL` in root `.env`. Local development can enable `LOCAL_TEST_ADMIN_ENABLED=true` and run `php artisan db:seed --class=LocalTestAdminSeeder` for the test account `admin` / `123`; other accounts use LDAP.
 
@@ -37,13 +37,13 @@ docker compose -f docker/compose.yaml up -d --force-recreate api
 docker compose -f docker/compose.yaml exec api php artisan config:clear
 ```
 
-The old `LEGACY_IMPORT_TOKEN` is no longer used. Import now requires an authenticated administrator.
+Import requires an authenticated administrator.
 
 ## Data access and concurrency
 
 Startup loads small configuration/directory summaries and the visible calendar range. Calendar pages and paginated lists are fetched on demand; individual request details, search, statistics, and print history use separate requests. Full backup export is explicit. JSON, HTML, and scripts support HTTP compression.
 
-Agenda writes send only changed fields to `POST /api/agenda/transactions`. Transactions lock affected dates/slots, validate server rules, enforce record/request versions, and commit grouped operations together. Transaction IDs make retries safe after a lost response. The server controls actor identity, history, hold/reservation expiry, and edit leases. Public submissions use the same booking service and slot locks.
+Agenda writes send only changed fields to `POST /api/agenda/transactions`. Transactions lock affected service-day rows, validate server rules, enforce record/request versions, and commit grouped operations together. Transaction IDs make retries safe after a lost response. The server controls actor identity, history, hold/reservation expiry, and edit leases. Public submissions use the same booking service and service-day locks.
 
 Private PDFs and attachment metadata are stored on the server. An optional local folder remains a workstation preference for additional PDF copies.
 
@@ -58,7 +58,9 @@ php artisan app:import-data old/cigma_remocoes_dados.json --dry-run
 php artisan app:import-data old/cigma_remocoes_dados.json
 ```
 
-For an existing deployment using the former snapshot storage, run `php artisan app:upgrade-storage` once after migration. It creates a private backup and converts the latest snapshot into operational relational rows. The historical snapshot table is retained as an archive; runtime reads/writes do not use it. Back up MariaDB and the private storage volume together, including PDFs.
+The migrations are a fresh, pre-production baseline. The local database has been rebuilt and its operational data restored. The superseded migrations and private SQL/JSON/document rollback backups are under ignored `old/`; there is no legacy snapshot table or upgrade command. Do not apply this baseline over an independently deployed older database without a planned backup and rebuild. Back up MariaDB and private document storage together.
+
+`php artisan db:seed` installs core coordination records, roles, and the supplied staff accounts. It is idempotent and leaves LDAP passwords unset. The test administrator is seeded only in the local environment when explicitly enabled. See the schema document for table responsibilities, integrity constraints, and versioning.
 
 See [database relationships](docs/database-schema-proposal.md).
 
@@ -77,4 +79,4 @@ The `old/` directory contains the original HTML/JSON, obsolete scaffold views/as
 
 The audit covers API transactions/concurrency, LDAP provisioning with controlled responses, active-account enforcement, administrator permissions, route/query restoration, grouped team reservations, field validation, scoped atomic imports, private documents, OAuth renewal, and preferred-address mapping. Real browser checks cover public submission, internal search/editing, menu navigation, and Back restoration. A service-sheet PDF was generated and archived successfully during the browser audit, but browser security blocked opening its preview; preview/physical printing remains unverified. Live LDAP sign-in and the binary Access parser require a real domain account and `.accdb` file; the supplied Access attachment is a shortcut, not a database. Import validation and rollback are tested independently.
 
-Latest audit result: 45 PHP tests (240 assertions), 10 JavaScript tests, clean Composer security audit, successful route/Blade compilation, and a rebuilt Docker container. Real MariaDB concurrency returned one success and one conflict for simultaneous booking of the same slot; all disposable audit data was removed.
+The schema cleanup is covered by API regression tests on SQLite and MariaDB, plus the JavaScript data-layer suite. The full local restore is compared against its backup before the application is reopened. Real MariaDB concurrency returned one success and one conflict for simultaneous booking of the same slot; all disposable audit data was removed.

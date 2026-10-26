@@ -2,18 +2,17 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
      */
     public function run(): void
     {
+        $this->call([TeamUserSeeder::class, NotificationAdministratorSeeder::class, EmailTemplateSeeder::class, SmsTemplateSeeder::class]);
+
         if (app()->environment('local') && config('services.local_test_admin.enabled')) {
             $this->call(LocalTestAdminSeeder::class);
         }

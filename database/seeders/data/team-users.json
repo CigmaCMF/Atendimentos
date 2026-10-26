@@ -1,0 +1,254 @@
+[
+  {
+    "username": "anbafr",
+    "name": "Ana Sofia Barros de Freitas",
+    "email": "sofia.freitas@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "pabejope",
+    "name": "Beatriz José Lopes Pereira",
+    "email": "parceiro-beatriz.lopes@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "pamocafe",
+    "name": "Monica Carlota Fernandes Ferreira",
+    "email": "parceiro-monica.ferreira@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "pamiansa",
+    "name": "Miguel Angelo Vieira Santos",
+    "email": "parceiro-miguel.santos@funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "socafe",
+    "name": "Sonia Carina Santos Fernandes",
+    "email": "sonia.fernandes@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "sisaca",
+    "name": "Silvio dos Santos Camara",
+    "email": "silvio.camara@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "canuso",
+    "name": "Carlos Nuno Vieira de Sousa",
+    "email": "nuno.sousa@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "paanpaso",
+    "name": "Ana Paula Pereira Jardim Sousa",
+    "email": "parceiro-ana.sousa@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "padawina",
+    "name": "Danny William Freitas Nascimento",
+    "email": "parceiro-danny.nascimento@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "nufisi",
+    "name": "Nuno Filipe Sousa Silva",
+    "email": "nuno.silva@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "lufifr1",
+    "name": "Luis Filipe Santos Freitas",
+    "email": "luis.freitas1@funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "caedgo",
+    "name": "Carlos Eduardo Perestrelo Gouveia",
+    "email": "eduardo.gouveia@funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "odcrpi",
+    "name": "Odilia Cristina Sousa Pimenta",
+    "email": "odilia.pimenta@cm-funchal.pt",
+    "roles": [
+      "normal",
+      "administrator"
+    ]
+  },
+  {
+    "username": "lehufe",
+    "name": "Leonardo Humberto Vieira Fernandes",
+    "email": "leonardo.fernandes@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "yeadva",
+    "name": "Yennifer Adriana de Freitas Vasquez",
+    "email": "yennifer.vasquez@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "rijobr",
+    "name": "Ricardo Jose Figueira Silva Branco",
+    "email": "ricardo.branco@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "iosofe",
+    "name": "Iolanda Sofia Jardim Fernandes",
+    "email": "iolanda.sofia.fernandes@cm-funchal.pt",
+    "roles": [
+      "normal",
+      "administrator"
+    ]
+  },
+  {
+    "username": "mafide",
+    "name": "Maria Filomena Luz Delgado",
+    "email": "maria.filomena.delgado@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "jecagi",
+    "name": "Jessica Catarina Canha Giestas",
+    "email": "jessica.giestas@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "parujosa",
+    "name": "Ruben Jose Correia Santos",
+    "email": "parceiro-ruben.santos@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "paanmama",
+    "name": "Ana Margarida de Freitas Marrafa",
+    "email": "parceiro-ana.marrafa@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "pacapesa",
+    "name": "Carolina Antonela Pereira dos Santos",
+    "email": "parceiro-carolina.santos@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "numipi",
+    "name": "Nuno Miguel Camboias Pimenta",
+    "email": "nuno.pimenta@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "jomigo",
+    "name": "Joao Miguel Figueira Gomes",
+    "email": "joao.gomes@cm-funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "cemaro",
+    "name": "Cesar Martim Aguiar Baptista Rosa",
+    "email": "cesar.rosa@cm-funchal.pt",
+    "roles": [
+      "administrator",
+      "normal"
+    ]
+  },
+  {
+    "username": "gudune",
+    "name": "Guilherme Duarte Ramos Neves",
+    "email": "guilherme@cm-funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "robrfe",
+    "name": "Roberto Bruno Freitas Ferreira",
+    "email": "roberto.ferreira@cm-funchal.pt",
+    "roles": [
+      "normal"
+    ]
+  },
+  {
+    "username": "majoan",
+    "name": "Magno Jose Gomes Andrade",
+    "email": "magno.andrade@cm-funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "joabfe",
+    "name": "Joao Abreu Fernandes",
+    "email": "joao.fernandes@cm-funchal.pt",
+    "roles": [
+      "administrator"
+    ]
+  },
+  {
+    "username": "cemife",
+    "name": "Cesar Miguel Baptista Ferreira",
+    "email": "cesar.ferreira@cm-funchal.pt",
+    "roles": [
+      "normal",
+      "administrator"
+    ]
+  },
+  {
+    "username": "admin",
+    "name": "Administrador",
+    "email": "admin",
+    "roles": [
+      "administrator"
+    ]
+  }
+]
