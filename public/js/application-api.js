@@ -22,7 +22,7 @@ const Api = {
   get(path, params = {}) { return this.request(path + '?' + new URLSearchParams(params)); },
   post(path, body) { return this.request(path, {method: 'POST', body}); }
 };
-const RECORD_FIELDS = ['data', 'horario', 'codigo', 'servico', 'motivo', 'nif', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs', 'grupo', 'excecao', 'bdp', 'ate'];
+const RECORD_FIELDS = ['data', 'horario', 'codigo', 'servico', 'motivo', 'nif', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs', 'grupo', 'excecao', 'bdp', 'ate', 'conditions_informed'];
 const RESOURCE_FIELDS = {
   agend: RECORD_FIELDS,
   feriados: ['data', 'desc'], utilizadores: ['utilizador', 'nome', 'email'],
@@ -173,8 +173,7 @@ const DB = {
       }
       const changes = Object.fromEntries(SHARED_CFG.filter(key => !same(this.d.config[key], this.configBase[key])).map(key => [key, this.d.config[key]]));
       if (Object.keys(changes).length) {
-        const result = await Api.request('/app/settings', {method: 'PATCH', body: {changes, versions: this.settingVersions}});
-        Object.assign(this.configBase, changes); this.settingVersions = result.versions; this.revision = Number(result.revision);
+        await this.configure(changes);
       }
       this.saveDirty = TABLES.some(table => this.operations(table).length) || SHARED_CFG.some(key => !same(this.d.config[key], this.configBase[key]));
       this.ranges.clear();
@@ -188,6 +187,11 @@ const DB = {
     }
   },
   async persist() { this.saveDirty = true; return this.flush(); },
+  async configure(changes) {
+    const result = await Api.request('/app/settings', {method: 'PATCH', body: {changes, versions: this.settingVersions}});
+    Object.assign(this.configBase, changes); this.settingVersions = result.versions; this.revision = Number(result.revision);
+    return result;
+  },
   async check() {
     if (this.saveDirty || this.saveBusy || this.checking) return;
     this.checking = true;

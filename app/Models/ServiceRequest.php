@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['request_code', 'applicant_name', 'nif', 'phone', 'email', 'address', 'parish', 'requested_items', 'notes', 'submitted_at', 'submission_channel', 'created_by_user_id', 'row_version', 'imported_version'])]
+#[Fillable(['request_code', 'applicant_name', 'nif', 'phone', 'email', 'address', 'parish', 'requested_items', 'notes', 'conditions_informed_at', 'conditions_informed_by_user_id', 'submitted_at', 'submission_channel', 'created_by_user_id', 'row_version', 'imported_version'])]
 class ServiceRequest extends Model
 {
     use HasFactory;
@@ -19,6 +19,7 @@ class ServiceRequest extends Model
     {
         return [
             'submitted_at' => 'immutable_datetime',
+            'conditions_informed_at' => 'immutable_datetime',
             'row_version' => 'integer',
             'imported_version' => 'integer',
         ];

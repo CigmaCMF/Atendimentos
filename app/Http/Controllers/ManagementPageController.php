@@ -22,7 +22,7 @@ class ManagementPageController extends Controller
         };
         abort_if($view === 'dados' && ! $user->isAdministrator(), 403);
         $rules = match ($view) {
-            'dados' => ['secao' => ['sometimes', 'in:base-dados,utilizadores,integracoes,modelos']],
+            'dados' => ['secao' => ['sometimes', 'in:base-dados,utilizadores,integracoes,modelos'], 'modelo' => ['sometimes', 'in:email,sms,assinaturas,precos']],
             'pedidos' => ['q' => ['sometimes', 'nullable', 'string', 'max:200'], 'estado' => ['sometimes', 'nullable', 'in:confirmed,completed,not_completed,cancelled'], 'notificacao' => ['sometimes', 'nullable', 'in:waiting,pending,notified,failed,none'], 'canal' => ['sometimes', 'nullable', 'in:1,2,3'], 'desde' => ['sometimes', 'nullable', 'date_format:Y-m-d'], 'ate' => ['sometimes', 'nullable', 'date_format:Y-m-d'], 'page' => ['sometimes', 'integer', 'min:1']],
             'agenda' => ['modo' => ['sometimes', 'in:dia,mes,lista'], 'data' => ['sometimes', 'date_format:Y-m-d'], 'mes' => ['sometimes', 'date_format:Y-m'], 'q' => ['sometimes', 'nullable', 'string', 'max:200'], 'estado' => ['sometimes', 'nullable', 'string', 'max:40'], 'periodo' => ['sometimes', 'in:todos,futuros,passados'], 'page' => ['sometimes', 'integer', 'min:1']],
             'estatisticas' => ['ano' => ['sometimes', 'regex:/^(all|\d{4})$/'], 'mes' => ['sometimes', 'regex:/^(0[1-9]|1[0-2])$/']],

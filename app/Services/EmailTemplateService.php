@@ -13,7 +13,7 @@ class EmailTemplateService
 {
     public const MARKERS = ['nome', 'codigo', 'nif', 'data', 'hora_inicio', 'hora_fim', 'morada', 'freguesia', 'precos'];
 
-    public function __construct(private AgendaService $agenda, private NotificationTemplateRenderer $renderer) {}
+    public function __construct(private NotificationTemplateRenderer $renderer, private EmailPresentationService $presentation) {}
 
     public function template(string $event): ?EmailTemplate
     {
@@ -23,11 +23,24 @@ class EmailTemplateService
 
     public function render(Appointment $appointment, string $subject, string $body): array
     {
-        $values = $this->renderer->values($appointment);
+        return $this->renderValues($this->renderer->values($appointment), $subject, $body);
+    }
+
+    public function renderSample(string $subject, string $body): array
+    {
+        return $this->renderValues([
+            'nome' => 'Munícipe de teste', 'codigo' => 'TESTE-CIGMA', 'nif' => '000000000',
+            'data' => now()->addDay()->format('d/m/Y'), 'hora_inicio' => '09:00', 'hora_fim' => '10:00',
+            'morada' => 'Rua de exemplo, 1', 'freguesia' => 'Sé',
+        ], $subject, $body);
+    }
+
+    private function renderValues(array $values, string $subject, string $body): array
+    {
         $replace = function (string $text, bool $html) use ($values): string {
             return preg_replace_callback('/\{\{\s*([a-z_]+)\s*\}\}/', function (array $match) use ($values, $html): string {
                 if ($match[1] === 'precos' && $html) {
-                    return $this->prices();
+                    return $this->presentation->prices();
                 }
                 if (! array_key_exists($match[1], $values)) {
                     throw ValidationException::withMessages(['body' => 'Marcador desconhecido: '.$match[1]]);
@@ -40,7 +53,7 @@ class EmailTemplateService
         $this->validateMarkers($body);
         $subject = preg_replace('/[\r\n]+/', ' ', strip_tags($replace($subject, false)));
 
-        return ['subject' => $subject, 'body' => $this->sanitize($replace($this->sanitize($body), true))];
+        return ['subject' => $subject, 'body' => $replace($this->sanitize($body), true)];
     }
 
     public function validateMarkers(string $text, bool $html = true): void
@@ -94,20 +107,5 @@ class EmailTemplateService
         $clean($body);
 
         return implode('', array_map(fn (DOMNode $node): string => $doc->saveHTML($node), iterator_to_array($body->childNodes)));
-    }
-
-    private function prices(): string
-    {
-        $config = $this->agenda->settings();
-        if (! isset($config['precoAno'], $config['precoPart'], $config['precoEmp'])) {
-            throw ValidationException::withMessages(['body' => 'Configure os preços da recolha antes de utilizar o marcador de preços.']);
-        }
-        $html = '<p>Preços com IVA · '.e((string) $config['precoAno']).'</p><table><thead><tr><th>Duração</th><th>Particulares</th><th>Empresas</th></tr></thead><tbody>';
-        foreach (['15 minutos', '30 minutos', '45 minutos', '1 hora'] as $i => $duration) {
-            $price = fn (string $key): string => number_format((float) $config[$key] * ($i + 1), 2, ',', ' ').' €';
-            $html .= '<tr><td>'.$duration.'</td><td>'.$price('precoPart').'</td><td>'.$price('precoEmp').'</td></tr>';
-        }
-
-        return $html.'</tbody></table>';
     }
 }

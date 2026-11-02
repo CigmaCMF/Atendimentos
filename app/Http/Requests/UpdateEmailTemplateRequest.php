@@ -14,6 +14,6 @@ class UpdateEmailTemplateRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['name' => [$this->isMethod('POST') ? 'required' : 'sometimes', 'string', 'max:100'], 'event_type' => [$this->isMethod('POST') ? 'required' : 'sometimes', Rule::in(['confirmed', 'rescheduled', 'cancelled', 'not_completed', 'information'])], 'subject' => ['required', 'string', 'max:200', 'not_regex:/[\r\n]/'], 'body' => ['required', 'string', 'max:40000'], 'row_version' => [$this->isMethod('POST') ? 'sometimes' : 'required', 'integer', 'min:1']];
+        return ['email_signature_id' => ['sometimes', 'nullable', 'integer', Rule::exists('email_signatures', 'id')->whereNull('deleted_at')], 'name' => [$this->isMethod('POST') ? 'required' : 'sometimes', 'string', 'max:100'], 'event_type' => [$this->isMethod('POST') ? 'required' : 'sometimes', Rule::in(['confirmed', 'rescheduled', 'cancelled', 'not_completed', 'information'])], 'subject' => ['required', 'string', 'max:200', 'not_regex:/[\r\n]/'], 'body' => ['required', 'string', 'max:40000'], 'row_version' => [$this->isMethod('POST') ? 'sometimes' : 'required', 'integer', 'min:1']];
     }
 }

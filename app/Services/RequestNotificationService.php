@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class RequestNotificationService
 {
-    public function __construct(private NotificationProcessFactory $factory, private EmailTemplateService $templates, private NotificationTemplateRenderer $renderer) {}
+    public function __construct(private NotificationProcessFactory $factory, private EmailTemplateService $templates, private NotificationTemplateRenderer $renderer, private EmailPresentationService $presentation) {}
 
     public function appointment(string $key): Appointment
     {
@@ -102,7 +102,7 @@ class RequestNotificationService
                 abort_if($template->id !== (int) $input['email_template_id'] || $template->row_version !== (int) $input['email_template_version'], 409, 'O modelo foi alterado. Prepare uma nova notificação.');
                 $mail = $this->templates->render($current, $input['subject'], $input['body']);
                 abort_if(mb_strlen($mail['subject']) > 200 || trim(strip_tags($mail['body'])) === '', 422, 'Assunto demasiado longo ou mensagem vazia.');
-                $mail += ['email_template_id' => $template->id, 'email_template_version' => $template->row_version];
+                $mail += ['email_signature' => $this->presentation->signature($template->email_signature_id), 'email_template_id' => $template->id, 'email_template_version' => $template->row_version];
             }
             $notification = RequestNotification::query()->create(array_merge([
                 'service_request_id' => $request->id, 'appointment_id' => $current->id, 'notification_type_id' => $type->id,
@@ -112,17 +112,17 @@ class RequestNotificationService
                 'event_type' => $input['event'], 'recipient' => $recipient, 'body' => $input['body'], 'status' => NotificationStatus::Waiting,
             ], $mail));
             $process = $this->factory->make($type->code);
-            if ($type->code === NotificationChannel::Email) {
-                DB::afterCommit(function () use ($notification): void {
+            if ($type->code === NotificationChannel::Email || $process->queued()) {
+                DB::afterCommit(function () use ($notification, $type): void {
                     try {
-                        Bus::dispatch(new SendRequestEmail($notification->id));
+                        Bus::dispatch($type->code === NotificationChannel::Email
+                            ? new SendRequestEmail($notification->id)
+                            : new SendRequestNotification($notification->id));
                     } catch (\Throwable $exception) {
-                        $notification->update(['status' => NotificationStatus::Failed, 'completed_at' => now(), 'last_error' => 'A fila de emails está indisponível. O email não foi colocado na fila.']);
+                        $notification->update(['status' => NotificationStatus::Failed, 'completed_at' => now(), 'last_error' => 'A fila de envio está indisponível. A notificação não foi colocada na fila.']);
                         report($exception);
                     }
                 });
-            } elseif ($process->queued()) {
-                Bus::dispatch((new SendRequestNotification($notification->id))->onConnection('database')->onQueue('notifications')->beforeCommit());
             } else {
                 $process->process($notification);
             }

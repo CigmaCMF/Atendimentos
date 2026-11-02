@@ -31,6 +31,7 @@ class AgendaTransactionRequest extends FormRequest
             'operations.*.data.grupo' => ['sometimes', 'nullable', 'string', 'max:80'],
             'operations.*.data.excecao' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'operations.*.data.bdp' => ['sometimes', 'nullable', 'boolean'],
+            'operations.*.data.conditions_informed' => ['sometimes', 'boolean:strict'],
             ...collect(['nif' => 32, 'nome' => 255, 'telefone' => 40, 'email' => 255, 'morada' => 2000, 'freguesia' => 120, 'objetos' => 10000, 'obs' => 10000])->mapWithKeys(fn (int $max, string $key) => ['operations.*.data.'.$key => ['sometimes', 'nullable', 'string', 'max:'.$max]])->all(),
         ];
     }

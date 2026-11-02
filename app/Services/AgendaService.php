@@ -300,12 +300,17 @@ class AgendaService
                         }
                     }
                     if (! $requestId) {
+                        $isBank = (bool) ($input['bdp'] ?? $old?->is_bank ?? false);
+                        if ($actor && ! $isBank && ($input['conditions_informed'] ?? false) !== true) {
+                            throw ValidationException::withMessages(['conditions_informed' => 'Confirme que o munícipe foi informado de todas as condições do serviço.']);
+                        }
                         foreach (['nome', 'nif', 'telefone', 'morada', 'freguesia', 'objetos'] as $required) {
                             if (trim((string) ($input[$required] ?? '')) === '') {
                                 throw ValidationException::withMessages([$required => 'Preencha os campos obrigatórios do pedido.']);
                             }
                         }
-                        $requestId = ServiceRequest::query()->create($fields + ['submitted_at' => now(), 'submission_channel' => $actor ? 'staff' : 'public', 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()])->id;
+                        $confirmation = $actor && ! $isBank ? ['conditions_informed_at' => now(), 'conditions_informed_by_user_id' => $actor->id] : [];
+                        $requestId = ServiceRequest::query()->create($fields + $confirmation + ['submitted_at' => now(), 'submission_channel' => $actor ? 'staff' : 'public', 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()])->id;
                         $changedRequests[$requestId] = true;
                     } elseif ($fields !== []) {
                         if ($old?->service_request_id) {

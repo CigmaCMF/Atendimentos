@@ -17,7 +17,10 @@ class SendRequestNotification implements ShouldQueue
 
     public int $timeout = 30;
 
-    public function __construct(public readonly int $notificationId) {}
+    public function __construct(public readonly int $notificationId)
+    {
+        $this->onConnection('redis')->onQueue('notifications')->afterCommit();
+    }
 
     public function handle(NotificationProcessFactory $factory): void
     {

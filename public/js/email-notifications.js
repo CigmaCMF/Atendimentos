@@ -88,7 +88,7 @@ const CigmaEmails = {
             if (history) CigmaNotifications.history(key, history);
           }},
         ]});
-      const bind = () => this.bindEditor($('#emailEditor', m.ov), data => Api.post('/agenda/' + encodeURIComponent(key) + '/notifications/email-preview', data));
+      const bind = () => this.bindEditor($('#emailEditor', m.ov), data => Api.post('/agenda/' + encodeURIComponent(key) + '/notifications/email-preview', {...data, email_signature_id: selected.email_signature_id}));
       bind();
       $('#emailTemplateSelect', m.ov).onchange = async change => {
         if (loading) return;

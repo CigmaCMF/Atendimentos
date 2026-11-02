@@ -9,10 +9,10 @@ class EmailTemplate extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['event_type', 'name', 'subject', 'body', 'updated_by_user_id', 'row_version'];
+    protected $fillable = ['event_type', 'name', 'subject', 'body', 'updated_by_user_id', 'row_version', 'email_signature_id'];
 
     protected function casts(): array
     {
-        return ['row_version' => 'integer'];
+        return ['row_version' => 'integer', 'email_signature_id' => 'integer'];
     }
 }

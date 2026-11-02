@@ -98,6 +98,7 @@ return [
 
     'waits' => [
         'redis:emails' => 60,
+        'redis:notifications' => 60,
     ],
 
     /*
@@ -199,10 +200,10 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => ['emails'],
+            'queue' => ['emails', 'notifications'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
-            'maxProcesses' => 1,
+            'maxProcesses' => 2,
             'maxTime' => 0,
             'maxJobs' => 0,
             'memory' => 128,
@@ -223,7 +224,13 @@ return [
 
         'local' => [
             'supervisor-1' => [
-                'maxProcesses' => 1,
+                'maxProcesses' => 2,
+            ],
+        ],
+
+        'staging' => [
+            'supervisor-1' => [
+                'maxProcesses' => 2,
             ],
         ],
     ],

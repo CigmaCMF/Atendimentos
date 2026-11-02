@@ -28,14 +28,13 @@ class LoginController extends Controller
         $username = trim($credentials['username']);
 
         $user = User::query()->whereRaw('LOWER(username) = ?', [mb_strtolower($username)])->first();
-        $localTestLogin = app()->environment('local')
-            && config('services.local_test_admin.enabled')
-            && mb_strtolower($username) === 'admin'
-            && $user
-            && $user->password !== null
-            && Hash::check($credentials['password'], $user->password);
-
-        if (! $localTestLogin) {
+        if (mb_strtolower($username) === 'admin') {
+            if (! $user || $user->password === null || ! Hash::check($credentials['password'], $user->password)) {
+                return back()->withInput($request->only('username'))->withErrors([
+                    'username' => 'Utilizador ou palavra-passe inválidos.',
+                ]);
+            }
+        } else {
             try {
                 $response = Http::acceptJson()
                     ->asJson()

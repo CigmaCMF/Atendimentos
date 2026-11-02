@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\EmailPresentationController;
 use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\EntityLookupController;
 use App\Http\Controllers\PublicRequestController;
@@ -36,10 +37,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('/app/sms-templates', [SmsTemplateController::class, 'store'])->middleware('throttle:20,1');
     Route::patch('/app/sms-templates/{template}', [SmsTemplateController::class, 'update'])->middleware('throttle:20,1');
     Route::delete('/app/sms-templates/{template}', [SmsTemplateController::class, 'destroy'])->middleware('throttle:20,1');
+    Route::get('/app/email-presentation', [EmailPresentationController::class, 'index']);
+    Route::patch('/app/email-presentation', [EmailPresentationController::class, 'update'])->middleware('throttle:20,1');
+    Route::post('/app/email-presentation/preview', [EmailPresentationController::class, 'preview'])->middleware('throttle:30,1');
+    Route::post('/app/email-presentation/test', [EmailPresentationController::class, 'testSend'])->middleware('throttle:5,1');
+    Route::post('/app/email-signatures', [EmailPresentationController::class, 'saveSignature'])->middleware('throttle:20,1');
+    Route::patch('/app/email-signatures/{signature}', [EmailPresentationController::class, 'saveSignature'])->middleware('throttle:20,1');
+    Route::delete('/app/email-signatures/{signature}', [EmailPresentationController::class, 'destroySignature'])->middleware('throttle:20,1');
     Route::post('/app/email-templates', [EmailTemplateController::class, 'store'])->middleware('throttle:20,1');
     Route::delete('/app/email-templates/{template}', [EmailTemplateController::class, 'destroy'])->middleware('throttle:20,1');
     Route::get('/app/email-templates', [EmailTemplateController::class, 'index']);
     Route::post('/app/email-templates/preview', [EmailTemplateController::class, 'templatePreview'])->middleware('throttle:30,1');
+    Route::post('/app/email-templates/{template}/test', [EmailTemplateController::class, 'testSend'])->middleware('throttle:5,1');
     Route::patch('/app/email-templates/{template}', [EmailTemplateController::class, 'update'])->middleware('throttle:20,1');
     Route::post('/agenda/{key}/notifications/email-preview', [EmailTemplateController::class, 'preview'])->middleware('throttle:30,1');
     Route::get('/app/sms/subscription', [SmsSubscriptionController::class, 'show']);

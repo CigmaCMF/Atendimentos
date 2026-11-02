@@ -5150,7 +5150,9 @@ async function dataURLToBlob(u) { return (await fetch(u)).blob(); }
 
 const PREVIEW = false;
 </script>
-<script src="/js/application-api.js"></script>
+@endverbatim
+<script src="{{ asset('js/application-api.js') }}?v={{ filemtime(public_path('js/application-api.js')) }}"></script>
+@verbatim
 <script>
 const Session = {
   get() { return window.CIGMA_USER || null; },
@@ -5363,7 +5365,6 @@ function feriadosDoAno(y) {
 const NAV = [
   {g: 'Agenda'},
   {id: 'novo', l: 'Novo pedido', i: 'plus'},
-  {id: 'pedidos', l: 'Pedidos', i: 'notepad'},
   {id: 'agenda', l: 'Agenda', i: 'cal', count: () => DB.metadata.pending_count || 0, countTip: 'serviços por validar'},
   {id: 'estatisticas', l: 'Estatísticas', i: 'chart'},
   {g: 'Informação de apoio'},
@@ -5413,7 +5414,7 @@ function pageUrl(view, params = {}) {
   const path = view === 'reg' ? window.CIGMA_ROUTES.reg.replace('__KEY__', encodeURIComponent(params.id)) : window.CIGMA_ROUTES[view];
   if (!path) throw new Error('Página desconhecida.');
   const url = new URL(path, location.origin);
-  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes'] : view === 'pedidos' ? ['q', 'estado', 'notificacao', 'canal', 'desde', 'ate', 'page'] : view === 'dados' ? ['secao'] : [];
+  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes'] : view === 'pedidos' ? ['q', 'estado', 'notificacao', 'canal', 'desde', 'ate', 'page'] : view === 'dados' ? ['secao', 'modelo'] : [];
   for (const key of allowed) if (params[key] !== undefined && params[key] !== null && params[key] !== '') url.searchParams.set(key, params[key]);
   if (view === 'reg') url.searchParams.set('voltar', UI.view === 'reg' ? window.CIGMA_PAGE.returnUrl : location.pathname + location.search);
   return url.pathname + url.search;
@@ -5421,7 +5422,7 @@ function pageUrl(view, params = {}) {
 function syncPageUrl() {
   let params = {};
   if (UI.view === 'agenda') params = {modo: AG.modo, ...(AG.modo === 'mes' ? {mes: `${AG.y}-${pad(AG.m + 1)}`} : {data: AG.data}), ...(AG.modo === 'lista' ? {q: CQ.q, estado: CQ.estado, periodo: CQ.periodo, page: CQ.page} : {})};
-  if (UI.view === 'dados') params = {secao: window.CIGMA_PAGE.params.secao || 'base-dados'};
+  if (UI.view === 'dados') params = {secao: window.CIGMA_PAGE.params.secao || 'base-dados', ...(window.CIGMA_PAGE.params.secao === 'modelos' ? {modelo: window.CIGMA_PAGE.params.modelo || 'email'} : {})};
   if (UI.view === 'estatisticas') params = {ano: ST.ano, mes: ST.mes};
   if (UI.view === 'novo') params = {mes: N.mes};
   if (UI.view !== 'reg') history.replaceState(null, '', pageUrl(UI.view, params));
@@ -5770,6 +5771,7 @@ function renderFormulario() {
         ${campo('objetos', 'Objetos para recolha', `<textarea class="in" id="f_objetos" rows="3">${esc(f.objetos)}</textarea>`, {req: true, cls: 'full'})}
         ${campo('obs', 'Observações', `<textarea class="in" id="f_obs" rows="2">${esc(f.obs)}</textarea>`, {cls: 'full'})}
       </div></fieldset>
+      ${!N.tol && !N.bdp ? `<label class="chk mt16"><input type="checkbox" id="f_conditions_informed" ${f.conditions_informed ? 'checked' : ''} required><span>O munícipe foi devidamente informado de todas as condições do serviço e da sua responsabilidade pelo cumprimento das mesmas. <span style="color:var(--err)">*</span></span></label>` : ''}
       <div class="row mt16"><button class="btn dan" id="nCancelar">${ic('x')}Cancelar</button><span style="flex:1"></span>
         <button class="btn pri" id="nAgendar">${ic('check')}${N.tol ? 'Registar tolerância' : 'Agendar'}</button></div>
     </div></div>`;
@@ -5788,7 +5790,7 @@ function renderFormulario() {
   $('#f_codigo').addEventListener('blur', e => { const v = e.target.value.trim(); if (!v) return; const c = formatarCodigo(v); if (c) { e.target.value = c; coletar(); codigoHint(); } else { $('#codHint').className = 'hint err'; $('#codHint').textContent = 'Código inválido. Use o formato FNC-número-ano ou apenas o número.'; } });
   nifHintUpd(); codigoHint();
 }
-function coletar() { if (!$('#f_nif')) return; NF.forEach(k => { const el = $('#f_' + k); if (el) N.f[k] = el.value; }); }
+function coletar() { if (!$('#f_nif')) return; NF.forEach(k => { const el = $('#f_' + k); if (el) N.f[k] = el.value; }); const informed = $('#f_conditions_informed'); if (informed) N.f.conditions_informed = informed.checked; }
 async function nifHintUpd() {
   const h = $('#nifHint'); if (!h) return; const n = digits(N.f.nif);
   if (!n) { h.className = 'hint'; h.textContent = ''; return; }
@@ -5913,6 +5915,7 @@ async function confirmarHold() {
 async function agendar() {
   coletar(); const f = N.f;
   if (N.tol) return registarTolerancia();
+  if (!N.bdp && !f.conditions_informed) { $('#f_conditions_informed')?.focus(); return toast('Confirme que o munícipe foi informado de todas as condições do serviço.', 'warn'); }
   const falta = validarCampos(f);
   if (falta.length) return toast('Preencha os campos assinalados a vermelho. Estes são de preenchimento obrigatório.', 'warn');
   const cod = formatarCodigo(f.codigo);
@@ -5925,6 +5928,7 @@ async function agendar() {
   const r = await confirmarHold(); if (!r) return;
   const dados = {nif: nif || f.nif.trim(), nome: f.nome.trim(), telefone: f.telefone.trim(), email: f.email.trim(), morada: f.morada.trim(), freguesia: f.freguesia, objetos: f.objetos.trim(), obs: f.obs.trim(), codigo: cod, dataRegisto: nowStr(), utilizador: Session.login, sid: null, ate: null};
   const extras = N.extra.map(id => DB.get('agend', id));
+  if (!N.bdp) dados.conditions_informed = f.conditions_informed;
   if (extras.length) dados.grupo = r._c;
   if (N.excecao) dados.excecao = N.excecao;
   [r, ...extras].forEach(x => { Object.assign(x, dados); addHist(x, `Agendado em ${tsH()} por ${Session.login}${extras.length ? ` (${N.bdp ? 'Banco de Portugal, ' : ''}${intervalo([r, ...extras].map(y => y.horario))})` : ''}${N.excecao ? ' (horário de exceção)' : ''}`); DB.stamp(x); }); DB.save();
@@ -6367,8 +6371,8 @@ async function agendaDia() {
     </div>
     <div class="gap16" id="agSide">
       <div class="card" style="border-color:var(--teal-line)"><div class="ch" style="background:var(--teal-soft);border-radius:var(--r) var(--r) 0 0">${ic('print')}Folha de serviço · ${fmtY(s)}</div><div class="cb">
-        ${imps.length ? `<a href="#" id="agFolha" class="row" style="gap:8px;flex-wrap:nowrap;text-decoration:none;color:var(--text);${alteradoDepois ? 'margin-bottom:12px' : ''}" title="Abrir ${esc(imps[0].ficheiro || imps[0].nome || nomeFolha(s))}">${ic('pdf')}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">${esc(imps[0].nome || (imps[0].ficheiro || nomeFolha(s)).split('\\').pop())}</b></a>` : ''}
-        ${!imps.length || alteradoDepois ? `${alteradoDepois ? '<div class="hint err" style="margin:0 0 8px">A agenda mudou depois da impressão.</div>' : ''}<button class="btn pri" id="agPrint2" style="width:100%;justify-content:center;padding:10px 13px;font-size:14px">${ic('print')}Imprimir</button>` : ''}</div></div>
+        ${imps.length ? `<a href="#" id="agFolha" class="row" style="gap:8px;flex-wrap:nowrap;text-decoration:none;color:var(--text);margin-bottom:10px" title="Abrir ${esc(imps[0].ficheiro || imps[0].nome || nomeFolha(s))}">${ic('pdf')}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">${esc(imps[0].nome || (imps[0].ficheiro || nomeFolha(s)).split('\\').pop())}</b></a>` : ''}
+        ${alteradoDepois ? '<div class="hint err" style="margin:0 0 8px">A agenda mudou depois da impressão.</div>' : ''}<button class="btn pri" id="agPrint2" style="width:100%;justify-content:center;padding:10px 13px;font-size:14px">${ic(imps.length ? 'repeat' : 'print')}${imps.length ? 'Atualizar folha e imprimir' : 'Imprimir'}</button></div></div>
       <div class="card"><div class="ch">${ic('alert')}Serviços por validar<span class="tag" style="margin-left:4px;${pv.length ? 'background:var(--warn-soft);color:var(--warn)' : ''}">${pv.length}</span></div>
         ${diasPv.length ? `<div class="list" id="agPv">${diasPv.map(([d, n]) => `<div class="it ${d === s ? 'on' : ''}" data-vd="${d}"><div class="x"><b>${fmtY(d)}</b><small>${cap(diaSemana(d))}</small></div><span class="tag" style="background:var(--warn-soft);color:var(--warn)">${n}</span></div>`).join('')}</div>`
           : '<div class="empty" style="padding:18px">Todos os serviços dos últimos 120 dias estão validados.</div>'}</div>
@@ -6789,7 +6793,9 @@ VIEWS.info = function () {
         const num = v => { const x = parseFloat(String(v).replace(/\s|€/g, '').replace(',', '.')); return isFinite(x) && x > 0 ? x : null; };
         const p = num($('#pPart', m.ov).value), e = num($('#pEmp', m.ov).value), a = digits($('#pAno', m.ov).value);
         if (!p || !e) return toast('Tem de ser um número válido.', 'warn');
-        Object.assign(DB.d.config, {precoAno: a || c.precoAno, precoPart: p, precoEmp: e}); DB.d.configMeta = Date.now(); DB.save(); if (!await DB.persist()) return; close(); toast('Preços atualizados.'); VIEWS.info();
+        const prices = {precoAno: String(a || c.precoAno), precoPart: p, precoEmp: e};
+        await DB.configure(prices);
+        Object.assign(DB.d.config, prices); close(); toast('Preços atualizados.'); VIEWS.info();
       }}]});
   };
   $$('[data-ed]').forEach(b => b.onclick = async () => {
@@ -6955,6 +6961,7 @@ const FER = {ano: new Date().getFullYear()};
 VIEWS.dados = function () {
   const sections = {'base-dados': 'Base Dados', utilizadores: 'Utilizadores', integracoes: 'Integrações', modelos: 'Modelos'};
   const section = window.CIGMA_PAGE.params.secao || 'base-dados';
+  const templateChannel = window.CIGMA_PAGE.params.modelo || 'email';
   const c = DB.d.config; const users = DB.all('utilizadores').slice().sort((a, b) => sortPT(a.nome || a.utilizador, b.nome || b.utilizador));
   const size = new Blob([JSON.stringify(DB.d)]).size;
   const fers = DB.all('feriados').filter(f => f.data.startsWith(String(FER.ano))).sort((a, b) => sortPT(a.data, b.data));
@@ -6963,6 +6970,7 @@ VIEWS.dados = function () {
     </div>
   ${cartaoPasta()}
   <div class="card settings-navigation"><div class="cb"><nav class="settings-tabs" aria-label="Secções de configuração">${Object.entries(sections).map(([key, label]) => `<a class="btn ${section === key ? 'pri' : ''}" href="${esc(pageUrl('dados', {secao: key}))}" ${section === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav></div></div>
+  ${section === 'modelos' && Session.user?.canManageEmail ? `<div class="card settings-navigation"><div class="cb"><nav class="settings-tabs" aria-label="Tipos de modelos">${Object.entries({email: 'Email', sms: 'SMS', assinaturas: 'Assinaturas', precos: 'Preços'}).map(([key, label]) => `<a class="btn ${templateChannel === key ? 'pri' : ''}" href="${esc(pageUrl('dados', {secao: 'modelos', modelo: key}))}" ${templateChannel === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav></div></div>` : ''}
   <section class="settings-grid" aria-label="${sections[section]}">
       <div class="card" data-settings-group="base-dados"><div class="ch">${ic('cal')}Período da agenda</div><div class="cb">
         <p class="muted" style="margin-top:0">Os horários (6 por dia útil, das 08:00 às 14:00; a regra é agendar apenas 5, ficando o 6.º para situações excecionais) ficam disponíveis para marcação entre estas datas, excepto fins-de-semana e feriados. Substitui a criação antecipada das linhas vazias no Access.</p>
@@ -7002,7 +7010,8 @@ VIEWS.dados = function () {
       </div><div class="row mt16" style="justify-content:flex-end"><button class="btn pri" id="cfSave">${ic('save')}Guardar configuração</button></div></div></div>
       <div class="card" data-settings-group="integracoes"><div class="ch">${ic('repeat')}SMS · sincronização de estados</div><div class="cb" id="smsSynchronization">A verificar a sincronização SMS…</div></div>
       ${!Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos"><div class="cb">A gestão de modelos está disponível para os utilizadores autorizados.</div></div>' : ''}
-      ${Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos"><div class="ch">Modelos de SMS</div><div class="cb" id="smsTemplates">A carregar modelos SMS…</div></div><div class="card" data-settings-group="modelos"><div class="ch">Modelos de email</div><div class="cb" id="emailTemplates">A carregar modelos de email…</div></div>' : ''}
+      ${Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos" data-template-channel="sms"><div class="ch">Modelos de SMS</div><div class="cb" id="smsTemplates">A carregar modelos SMS…</div></div><div class="card" data-settings-group="modelos" data-template-channel="email"><div class="ch">Modelos de email</div><div class="cb" id="emailTemplates">A carregar modelos de email…</div></div>' : ''}
+      ${Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos" data-template-channel="assinaturas"><div class="ch">Assinaturas de email</div><div class="cb" id="emailSignatures">A carregar assinaturas…</div></div><div class="card" data-settings-group="modelos" data-template-channel="precos"><div class="ch">Tabela de preços · email</div><div class="cb" id="emailPrices">A carregar configuração…</div></div>' : ''}
       <div class="card" data-settings-group="base-dados"><div class="ch">${ic('print')}Folhas de serviço · pasta deste posto</div><div class="cb" id="ipPasta" style="font-size:13px"></div></div>
       <div class="card" data-settings-group="utilizadores"><div class="ch">${ic('users')}Diretório de operadores<span class="sp"></span><button class="btn sm" id="uAdd">${ic('plus')}Adicionar</button></div>
         ${users.length ? `<div class="tw"><table class="t"><thead><tr><th>Utilizador</th><th>Nome completo</th><th>Email</th><th></th></tr></thead><tbody>${users.map(u => `<tr><td><b>${esc(u.utilizador)}</b></td><td>${esc(u.nome)}</td><td class="mut">${esc(u.email)}</td><td style="text-align:right;white-space:nowrap"><button class="ibtn" data-uedit="${u.id}" title="Editar">${ic('edit')}</button><button class="ibtn" data-udel="${u.id}" title="Remover">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty" style="padding:20px">Sem utilizadores.</div>'}
@@ -7018,10 +7027,14 @@ VIEWS.dados = function () {
         <div class="row"><button class="btn dan" id="bkWipe">${ic('trash')}Apagar todos os dados</button></div>
       </div></div>
   </section>`;
-  $$('[data-settings-group]', $('#view')).forEach(card => { card.hidden = card.dataset.settingsGroup !== section; });
+  $$('[data-settings-group]', $('#view')).forEach(card => { card.hidden = card.dataset.settingsGroup !== section || (!!card.dataset.templateChannel && card.dataset.templateChannel !== templateChannel); });
   bindCartaoPasta();
   if (section === 'integracoes') CigmaSmsSynchronization.load($('#smsSynchronization'));
-  if (section === 'modelos' && Session.user?.canManageEmail) { CigmaEmails.settings($('#emailTemplates')); CigmaTemplateManager.settings($('#smsTemplates'), 'sms'); }
+  if (section === 'modelos' && Session.user?.canManageEmail) {
+    if (templateChannel === 'email') CigmaEmails.settings($('#emailTemplates'));
+    else if (templateChannel === 'sms') CigmaTemplateManager.settings($('#smsTemplates'), 'sms');
+    else CigmaEmailPresentation.settings($(templateChannel === 'assinaturas' ? '#emailSignatures' : '#emailPrices'), templateChannel);
+  }
   $('#cfAgSave').onclick = async () => {
     const d = $('#cfDesde').value, a = $('#cfAte').value;
     if (!d || !a || a < d) return toast('Indique um período válido.', 'warn');
@@ -7282,8 +7295,11 @@ function initNotas() {
 
 </script>
 <script src="/js/request-notifications.js"></script>
-<script src="/js/email-notifications.js"></script>
-<script src="/js/notification-template-manager.js"></script>
+@endverbatim
+<script src="{{ asset('js/email-notifications.js') }}?v={{ filemtime(public_path('js/email-notifications.js')) }}"></script>
+<script src="{{ asset('js/notification-template-manager.js') }}?v={{ filemtime(public_path('js/notification-template-manager.js')) }}"></script>
+<script src="{{ asset('js/email-presentation.js') }}?v={{ filemtime(public_path('js/email-presentation.js')) }}"></script>
+@verbatim
 <script>
 /* =====================================================================
    ARRANQUE
