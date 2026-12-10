@@ -7,6 +7,7 @@ use App\Http\Controllers\GuiaoCidadaoController;
 use App\Http\Controllers\ManagementPageController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
@@ -57,21 +58,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::put('/atend-guia/perfis', [AtendGuiaController::class, 'updateProfiles'])->middleware('throttle:30,1');
 });
 
-/* Painel de manutenção: Basic Auth + HTTPS + whitelist de ações; executa scripts/maintenance.sh sem shell */
+/* Painel de manutenção: login da aplicação + perfil «maintenance» + HTTPS + whitelist de ações; executa scripts/maintenance.sh sem shell */
 Route::match(['get', 'post'], '/maintenance', function (Request $request) {
     $config = config('maintenance');
     $log = Log::channel('maintenance');
 
-    abort_unless($config['enabled'] && $config['password'] !== '', 404);
+    abort_unless($config['enabled'], 404);
     abort_unless(app()->environment(['local', 'testing']) || $request->isSecure() || strtolower((string) $request->header('X-Forwarded-Proto')) === 'https', 403, 'HTTPS obrigatório.');
 
-    $userOk = hash_equals($config['username'], (string) $request->getUser());
-    $passOk = hash_equals($config['password'], (string) $request->getPassword());
-    if (! ($userOk && $passOk)) {
-        $log->warning('maintenance.auth_failed', ['ip' => $request->ip()]);
-
-        return response('Autenticação necessária.', 401, ['WWW-Authenticate' => 'Basic realm="Manutenção", charset="UTF-8"']);
-    }
+    abort_unless(Gate::allows('maintenance'), 403, 'Sem permissão para o painel de manutenção.');
 
     if ($request->isMethod('post')) {
         $action = $request->validate(['action' => ['required', 'string', Rule::in(array_keys($config['actions']))]])['action'];
@@ -97,7 +92,7 @@ Route::match(['get', 'post'], '/maintenance', function (Request $request) {
             }
             $log->info('maintenance.run', [
                 'ip' => $request->ip(),
-                'user' => $request->getUser(),
+                'user' => $request->user()->username,
                 'command' => $command,
                 'exit_code' => $result['exit_code'],
                 'duration_s' => round(microtime(true) - $start, 2),
@@ -109,7 +104,7 @@ Route::match(['get', 'post'], '/maintenance', function (Request $request) {
     }
 
     return view('maintenance', ['actions' => $config['actions'], 'result' => session('result')]);
-})->middleware('throttle:20,1')->name('maintenance');
+})->middleware(['throttle:20,1', 'auth', 'active'])->name('maintenance');
 
 /* endereços antigos das Remoções a Pedido (favoritos e ligações já guardadas) passam para /remocao-pedido */
 Route::get('/{pagina}', function (Request $request, string $pagina) {

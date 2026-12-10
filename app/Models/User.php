@@ -60,6 +60,11 @@ class User extends Authenticatable
         return $this->active && in_array($this->username, config('notifications.email_administrators'), true) && $this->isAdministrator();
     }
 
+    public function canMaintain(): bool
+    {
+        return $this->active && $this->roles()->where('name', 'maintenance')->exists();
+    }
+
     public function isAdministrator(): bool
     {
         return $this->roles()->where('name', 'administrator')->exists();

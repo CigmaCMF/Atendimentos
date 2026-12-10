@@ -31,6 +31,7 @@ pre{margin:0;padding:14px;background:#0b1220;color:#d1fae5;border-radius:6px;ove
 <header>
     <h1>Painel de manutenção</h1>
     <p>{{ config('app.name') }} · ambiente: {{ app()->environment() }} · Laravel {{ app()->version() }}</p>
+    <form method="post" action="{{ route('logout') }}" style="margin-top:8px">@csrf<button type="submit" style="width:auto;padding:4px 10px;font-size:13px;background:#374151;border-color:#374151">Terminar sessão ({{ auth()->user()->username }})</button></form>
 </header>
 <main>
     <div class="grid">

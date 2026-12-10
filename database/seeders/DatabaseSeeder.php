@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([TeamUserSeeder::class, NotificationAdministratorSeeder::class, EmailTemplateSeeder::class, SmsTemplateSeeder::class]);
+        $this->call([TeamUserSeeder::class, MaintenanceAccessSeeder::class, NotificationAdministratorSeeder::class, EmailTemplateSeeder::class, SmsTemplateSeeder::class]);
 
         if (app()->environment('local') && config('services.local_test_admin.enabled')) {
             $this->call(LocalTestAdminSeeder::class);

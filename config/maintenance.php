@@ -2,8 +2,6 @@
 
 return [
     'enabled' => (bool) env('MAINTENANCE_ENABLED', false),
-    'username' => (string) env('MAINTENANCE_USERNAME', 'admin'),
-    'password' => (string) env('MAINTENANCE_PASSWORD', ''),
     'timeout' => 120,
 
     /* Lista fechada de ações; a chave é o único valor aceite e é repassada a scripts/maintenance.sh */

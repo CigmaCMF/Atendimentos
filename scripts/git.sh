@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Comandos Git mínimos para quem edita ficheiros no servidor:
-#   bash scripts/git.sh estado              mostra o que mudou
-#   bash scripts/git.sh guardar "mensagem"  cria ramo, faz commit e envia para o GitHub
-# Nunca faz push forçado nem escreve em main. O token fica fora do projeto e do remote.
+# Git mínimo para quem edita ficheiros no servidor. Tudo fica associado à PESSOA (autor dos commits
+# e ramos servidor/<utilizador>/...), não ao token. Nunca faz push forçado nem escreve em main.
+#   bash scripts/git.sh estado
+#   bash scripts/git.sh guardar <utilizador> "mensagem"   cria ramo próprio, commit e push
+#   bash scripts/git.sh ramos   <utilizador>              lista os ramos dessa pessoa no GitHub
+#   bash scripts/git.sh apagar  <utilizador> <ramo>       apaga um ramo dessa pessoa (local e GitHub)
 set -euo pipefail
 
 TOKEN_FILE="${GIT_TOKEN_FILE:-/etc/atendimentos/github-token}"
@@ -16,48 +18,80 @@ esac
 cd "$(dirname "$0")/.."
 REPO_URL="${GIT_REPO_URL:-https://github.com/CigmaCMF/Atendimentos.git}"
 REMOTE="atendimentos"
-WHO="${SUDO_USER:-${USER:-servidor}}"
-g() { git -c safe.directory="$PWD" -c core.fileMode=false -c user.name="$WHO (servidor)" -c user.email="servidor@atendimento.funchal.pt" "$@"; }
+USERS_FILE="database/seeders/data/team-users.json"
+ACTION="${1:-ajuda}"
+PERSON="${2:-}"
+
+fail() { echo "$*" >&2; exit 1; }
+g() { git -c safe.directory="$PWD" -c core.fileMode=false "$@"; }
+remote_git() { GIT_ASKPASS="$PWD/scripts/git.sh" GIT_TERMINAL_PROMPT=0 g "$@"; }
+audit() { printf '[%s] git.sh user=%s action=%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$PERSON" "$ACTION" "$*" >> storage/logs/commands.log 2>/dev/null || true; }
 
 if [ -z "${GIT_TOKEN:-}" ] && [ ! -r "$TOKEN_FILE" ] && [[ "$REPO_URL" == https://* ]]; then
-    echo "Token GitHub não encontrado em $TOKEN_FILE (ou variável GIT_TOKEN)." >&2
-    exit 1
+    fail "Token GitHub não encontrado em $TOKEN_FILE (ou variável GIT_TOKEN)."
 fi
+g rev-parse --is-inside-work-tree >/dev/null 2>&1 || fail "Esta pasta não é um repositório Git. Peça à equipa técnica para a inicializar."
 
-if ! g rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "Esta pasta não é um repositório Git. Peça à equipa técnica para a inicializar (git init + remote)." >&2
-    exit 1
-fi
+if g remote get-url "$REMOTE" >/dev/null 2>&1; then g remote set-url "$REMOTE" "$REPO_URL"; else g remote add "$REMOTE" "$REPO_URL"; fi
 
-case "${1:-ajuda}" in
+# Identifica a pessoa pela lista da equipa (nome + email do autor dos commits).
+identify() {
+    [ -n "$PERSON" ] || fail "Indique o seu utilizador, por exemplo: bash scripts/git.sh $ACTION iosofe ..."
+    PERSON="$(printf '%s' "$PERSON" | tr '[:upper:]' '[:lower:]')"
+    local row
+    row="$(php -r '$u=json_decode(file_get_contents($argv[1]),true); foreach($u as $r){ if($r["username"]===$argv[2]){ echo $r["name"],"|",$r["email"]; exit(0);} } exit(1);' "$USERS_FILE" "$PERSON")" \
+        || fail "Utilizador '$PERSON' desconhecido."
+    NAME="${row%%|*}"; EMAIL="${row##*|}"
+    PREFIX="servidor/$PERSON/"
+}
+as_person() { g -c user.name="$NAME" -c user.email="$EMAIL" "$@"; }
+
+case "$ACTION" in
     estado)
         echo "Ramo atual: $(g branch --show-current)"
         g status --short
         [ -z "$(g status --porcelain)" ] && echo "Sem alterações."
         ;;
     guardar)
-        MSG="${2:-}"
-        [ -n "$MSG" ] || { echo 'Indique uma mensagem: bash scripts/git.sh guardar "o que mudou"' >&2; exit 1; }
+        identify
+        MSG="${3:-}"
+        [ -n "$MSG" ] || fail 'Indique uma mensagem: bash scripts/git.sh guardar <utilizador> "o que mudou"'
         [ -n "$(g status --porcelain)" ] || { echo "Sem alterações para guardar."; exit 0; }
 
-        if g remote get-url "$REMOTE" >/dev/null 2>&1; then g remote set-url "$REMOTE" "$REPO_URL"; else g remote add "$REMOTE" "$REPO_URL"; fi
-
         BRANCH="$(g branch --show-current)"
-        if [[ "$BRANCH" != servidor/* ]]; then
-            BRANCH="servidor/$(date +%Y%m%d-%H%M%S)"
+        if [[ "$BRANCH" == servidor/* && "$BRANCH" != "$PREFIX"* ]]; then
+            fail "O ramo atual ($BRANCH) pertence a outra pessoa. Mude para um ramo seu ou para main."
+        fi
+        if [[ "$BRANCH" != "$PREFIX"* ]]; then
+            BRANCH="${PREFIX}$(date +%Y%m%d-%H%M%S)"
             g switch -c "$BRANCH"
         fi
 
         g add -A
         g reset -q -- .env '.env.*' 2>/dev/null || true
         g diff --cached --quiet && { echo "Sem alterações para guardar."; exit 0; }
-        g commit -q -m "$MSG"
-        GIT_ASKPASS="$PWD/scripts/git.sh" GIT_TERMINAL_PROMPT=0 g push -u "$REMOTE" "$BRANCH"
+        as_person commit -q -m "$MSG"
+        remote_git push -u "$REMOTE" "$BRANCH"
+        audit "branch=$BRANCH message=\"$MSG\""
 
-        echo "Guardado no ramo $BRANCH."
+        echo "Guardado no ramo $BRANCH (autor: $NAME)."
         echo "Para juntar ao principal abra: ${REPO_URL%.git}/compare/$BRANCH?expand=1"
         ;;
+    ramos)
+        identify
+        remote_git ls-remote --heads "$REMOTE" "refs/heads/${PREFIX}*" | sed 's|.*refs/heads/||'
+        ;;
+    apagar)
+        identify
+        TARGET="${3:-}"
+        [[ "$TARGET" == "$PREFIX"* ]] || fail "Só pode apagar ramos seus (que começam por $PREFIX)."
+        [ "$(g branch --show-current)" != "$TARGET" ] || fail "Está neste ramo; mude para main antes de o apagar (git switch main)."
+        remote_git push "$REMOTE" --delete "$TARGET"
+        g branch -D "$TARGET" >/dev/null 2>&1 || true
+        audit "branch=$TARGET"
+        echo "Ramo $TARGET apagado."
+        ;;
     *)
-        echo 'Uso: bash scripts/git.sh estado | guardar "mensagem"'
+        echo 'Uso: bash scripts/git.sh estado | guardar <utilizador> "mensagem" | ramos <utilizador> | apagar <utilizador> <ramo>'
         ;;
 esac
