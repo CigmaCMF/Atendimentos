@@ -24,6 +24,11 @@ if [ -z "${GIT_TOKEN:-}" ] && [ ! -r "$TOKEN_FILE" ] && [[ "$REPO_URL" == https:
     exit 1
 fi
 
+if ! g rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Esta pasta não é um repositório Git. Peça à equipa técnica para a inicializar (git init + remote)." >&2
+    exit 1
+fi
+
 case "${1:-ajuda}" in
     estado)
         echo "Ramo atual: $(g branch --show-current)"
