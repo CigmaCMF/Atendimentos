@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class EmailTemplateService
 {
-    public const MARKERS = ['nome', 'codigo', 'nif', 'data', 'hora_inicio', 'hora_fim', 'morada', 'freguesia', 'precos'];
+    public const MARKERS = ['nome', 'codigo', 'codigo_fa', 'nif', 'data', 'hora_inicio', 'hora_fim', 'morada', 'freguesia', 'objetos', 'precos'];
 
     public function __construct(private NotificationTemplateRenderer $renderer, private EmailPresentationService $presentation) {}
 
@@ -29,9 +29,9 @@ class EmailTemplateService
     public function renderSample(string $subject, string $body): array
     {
         return $this->renderValues([
-            'nome' => 'Munícipe de teste', 'codigo' => 'TESTE-CIGMA', 'nif' => '000000000',
+            'nome' => 'Munícipe de teste', 'codigo' => '2026/0001', 'codigo_fa' => 'FNC-0000000-26', 'nif' => '000000000',
             'data' => now()->addDay()->format('d/m/Y'), 'hora_inicio' => '09:00', 'hora_fim' => '10:00',
-            'morada' => 'Rua de exemplo, 1', 'freguesia' => 'Sé',
+            'morada' => 'Rua de exemplo, 1', 'freguesia' => 'Sé', 'objetos' => '1 sofá de 3 lugares e 2 cadeiras',
         ], $subject, $body);
     }
 
@@ -44,6 +44,10 @@ class EmailTemplateService
                 }
                 if (! array_key_exists($match[1], $values)) {
                     throw ValidationException::withMessages(['body' => 'Marcador desconhecido: '.$match[1]]);
+                }
+
+                if ($match[1] === 'objetos' && $html) {
+                    return nl2br(e((string) $values[$match[1]]), false);
                 }
 
                 return $html ? e((string) $values[$match[1]]) : (string) $values[$match[1]];

@@ -22,10 +22,12 @@ class AgendaController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:200'], 'page' => ['nullable', 'integer', 'min:1'], 'calendar' => ['nullable', 'boolean'], 'list' => ['nullable', 'boolean'],
         ]);
         $query = $this->agenda->filter($this->agenda->query(), array_diff_key($filters, ['estado' => true]));
-        $facets = (clone $query)->where('a.type', '!=', 'hold')->selectRaw($this->agenda->stateSql().' as state, COUNT(*) as count')->groupByRaw($this->agenda->stateSql())->pluck('count', 'state')->all();
+        /* Lista da Agenda: sem horários em agendamento nem tolerâncias de ponto (não são pedidos) */
+        $list = $request->boolean('list');
+        $facets = (clone $query)->where('a.type', '!=', 'hold')->when($list, fn ($q) => $q->whereNotIn('a.type', ['tolerance', 'blocked']))->selectRaw($this->agenda->stateSql().' as state, COUNT(*) as count')->groupByRaw($this->agenda->stateSql())->pluck('count', 'state')->all();
         $query = $this->agenda->filter($this->agenda->query(), $filters);
-        if ($request->boolean('list')) {
-            $query->where('a.type', '!=', 'hold');
+        if ($list) {
+            $query->where('a.type', '!=', 'hold')->whereNotIn('a.type', ['tolerance', 'blocked']);
         }
         $total = (clone $query)->count('a.id');
         $size = (int) ($filters['per_page'] ?? 25);

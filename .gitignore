@@ -34,3 +34,5 @@ Thumbs.db
 
 # Archived source data, obsolete scaffold and local tooling copies.
 /old/
+
+/storage/app/private/claude-api-token

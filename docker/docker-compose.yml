@@ -1,0 +1,59 @@
+name: ${COMPOSE_PROJECT_NAME}
+
+services:
+  web:
+    container_name: ${CONTAINER_NAME}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        CUSTOM_WEB_NAME_VERSION: ${CUSTOM_WEB_NAME_VERSION}
+    image: ${CONTAINER_NAME}:local
+    restart: unless-stopped
+    ports:
+      - "${PORT_HTTP}:80"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:${PORT_HTTP}
+      DB_HOST: ${DB_HOST}
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PASSWORD: ""
+      REDIS_CLIENT: predis
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION}
+      MAIL_MAILER: log
+      ENABLE_CRON: ${ENABLE_CRON}
+      ENABLE_HORIZON: ${ENABLE_HORIZON}
+      ENABLE_QUEUE_WORKER: ${ENABLE_QUEUE_WORKER}
+      COMPOSER_HOME: /composer-home
+      COMPOSER_CACHE_DIR: /tmp/composer-cache
+      # Cached bootstrap files isolated in /tmp (host bootstrap/cache untouched)
+      APP_CONFIG_CACHE: /tmp/laravel-cache/config.php
+      APP_ROUTES_CACHE: /tmp/laravel-cache/routes.php
+      APP_SERVICES_CACHE: /tmp/laravel-cache/services.php
+      APP_PACKAGES_CACHE: /tmp/laravel-cache/packages.php
+      DATABASE_URL: ""
+      DB_URL: ""
+    volumes:
+      # Whole source incl. vendor and storage (no named volumes; logs sync both ways)
+      - ../:/var/www/html
+      # Global Composer config/auth, read-only (never baked into the image)
+      - /Users/cemife/.composer:/composer-home:ro
+    tmpfs:
+      - /tmp/laravel-cache:mode=1777
+      - /tmp/composer-cache:mode=1777
+    networks:
+      local:
+        aliases: [int-remocao-pedido]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -o /dev/null -w '%{http_code}' http://localhost/ | grep -Eq '^[234][0-9][0-9]$$'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  local:
+    external: true
+    name: cmf-local

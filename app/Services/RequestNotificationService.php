@@ -34,7 +34,7 @@ class RequestNotificationService
         $group = $request->appointments()->whereDate('service_date', $appointment->service_date)->where('status', $appointment->status)->get();
         $start = substr((string) $group->min('starts_at'), 0, 5);
         $end = substr((string) $group->max('ends_at'), 0, 5);
-        $subject = 'CM Funchal - Pedido de remoção '.$request->request_code.'. ';
+        $subject = 'CM Funchal - Pedido de remoção n.º '.$request->request_number.'. ';
         $body = $subject.match ($event) {
             'cancelled' => 'A recolha prevista para '.$date.' foi cancelada. Para esclarecimentos, contacte a Câmara Municipal do Funchal.',
             'not_completed' => 'Não foi possível realizar a recolha prevista para '.$date.'. Contacte a Câmara Municipal do Funchal para esclarecimentos.',
@@ -55,8 +55,14 @@ class RequestNotificationService
         }
 
         return ['sms_templates' => $smsTemplates, 'sms_template_id' => $smsDefault['id'] ?? null, 'email' => $email, 'appointment' => $appointment->public_id, 'appointment_version' => $appointment->row_version, 'request_version' => $request->row_version,
-            'request_code' => $request->request_code, 'recipient' => $request->phone, 'body' => $body,
-            'types' => NotificationType::query()->when(! $actor?->active, fn ($query) => $query->where('code', '!=', 'email'))->orderBy('id')->get(['id', 'code', 'name'])];
+            'request_code' => $request->request_number, 'recipient' => $request->phone, 'body' => $body,
+            'types' => NotificationType::query()->when(! $actor?->active, fn ($query) => $query->where('code', '!=', 'email'))->when(! self::smsEnabled(), fn ($query) => $query->where('code', '!=', 'sms'))->orderBy('id')->get(['id', 'code', 'name'])];
+    }
+
+    /** Envio de SMS ativado pelos administradores em Dados e configuração › Integrações (chave «smsAtivo»; desativado por defeito) */
+    public static function smsEnabled(): bool
+    {
+        return json_decode((string) DB::table('application_settings')->where('key', 'smsAtivo')->value('value'), true) === true;
     }
 
     public function create(Appointment $appointment, User $actor, array $input): RequestNotification
@@ -74,6 +80,7 @@ class RequestNotificationService
             }
             abort_if($current->row_version !== (int) $input['appointment_version'] || $request->row_version !== (int) $input['request_version'], 409, 'O pedido foi alterado. Atualize a mensagem antes de notificar.');
             $type = NotificationType::query()->where('code', $input['type'])->firstOrFail();
+            abort_if($type->code === NotificationChannel::Sms && ! self::smsEnabled(), 422, 'O envio de SMS está desativado em Dados e configuração.');
             $recipient = trim((string) ($input['recipient'] ?? $request->phone));
             if ($type->code === NotificationChannel::Sms) {
                 $recipient = preg_replace('/[\s().-]+/', '', $recipient);

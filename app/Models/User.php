@@ -50,6 +50,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Role::class, 'role_user');
     }
 
+    public function applicationProfile(): array
+    {
+        return ['utilizador' => $this->username ?: $this->email ?: (string) $this->id, 'nome' => $this->name, 'email' => $this->email, 'isAdministrator' => $this->isAdministrator(), 'canManageEmail' => $this->canManageEmail(), 'canSendNotifications' => $this->active];
+    }
+
     public function canManageEmail(): bool
     {
         return $this->active && in_array($this->username, config('notifications.email_administrators'), true) && $this->isAdministrator();

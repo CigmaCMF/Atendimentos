@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['public_id', 'service_request_id', 'service_date', 'starts_at', 'ends_at', 'type', 'status', 'cancellation_type', 'resolution_reason', 'closure_code', 'registered_at', 'hold_expires_at', 'session_key', 'booking_group_id', 'is_bank', 'exception_reason', 'created_by_user_id', 'row_version', 'imported_version', 'imported_from_access'])]
+#[Fillable(['public_id', 'service_request_id', 'service_date', 'starts_at', 'ends_at', 'type', 'status', 'cancellation_type', 'resolution_reason', 'closure_code', 'work_order_number', 'registered_at', 'hold_expires_at', 'session_key', 'booking_group_id', 'is_bank', 'exception_reason', 'created_by_user_id', 'row_version', 'imported_version', 'imported_from_access'])]
 class Appointment extends Model
 {
     use SoftDeletes;

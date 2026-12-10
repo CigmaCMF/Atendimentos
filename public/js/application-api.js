@@ -2,16 +2,26 @@
 
 const PERFIL = '';
 const TABLES = ['agend', 'feriados', 'impressoes', 'utilizadores', 'alertas'];
-const SHARED_CFG = ['agendaDesde', 'agendaAte', 'limiteDia', 'precoAno', 'precoPart', 'precoEmp', 'txtNotas', 'txtNaoRecolhe', 'txtEspecificidades', 'linkOperadores', 'pastaFolhasTxt', 'apiAuto'];
+const SHARED_CFG = ['agendaDesde', 'agendaAte', 'limiteDia', 'precoAno', 'precoPart', 'precoEmp', 'txtNotas', 'txtNaoRecolhe', 'txtEspecificidades', 'linkOperadores', 'pastaFolhasTxt', 'apiAuto', 'canais', 'residuos', 'residuosRever', 'smsAtivo'];
 const SID = crypto.randomUUID();
 const uid = () => crypto.randomUUID();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const Api = {
+  webUrl(path) { return window.CIGMA_STATIC ? new URL(path, window.CigmaStandalone.apiUrl).href : path; },
+  async raw(path, options = {}) {
+    const standalone = window.CIGMA_STATIC ? window.CigmaStandalone : null;
+    const headers = {'Accept': 'application/json', ...(standalone ? {Authorization: 'Bearer ' + standalone.token} : {'X-CSRF-TOKEN': window.CIGMA_CSRF}), ...(options.headers || {})};
+    const response = await fetch((standalone ? standalone.apiUrl : '') + '/api' + path, {...options, credentials: standalone ? 'omit' : 'same-origin', headers});
+    if (response.status === 401) {
+      if (standalone) standalone.expire(); else location.href = '/login';
+      throw new Error('Sessão terminada.');
+    }
+    return response;
+  },
   async request(path, options = {}) {
-    const headers = {'Accept': 'application/json', 'X-CSRF-TOKEN': window.CIGMA_CSRF, ...(options.headers || {})};
+    const headers = {...(options.headers || {})};
     if (options.body && !(options.body instanceof FormData)) { headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(options.body); }
-    const response = await fetch('/api' + path, {...options, credentials: 'same-origin', headers});
-    if (response.status === 401) { location.href = '/login'; throw new Error('Sessão terminada.'); }
+    const response = await this.raw(path, {...options, headers});
     const result = await response.json();
     if (!response.ok) {
       const message = result.errors ? Object.values(result.errors).flat().join(' ') : result.message;
@@ -22,7 +32,7 @@ const Api = {
   get(path, params = {}) { return this.request(path + '?' + new URLSearchParams(params)); },
   post(path, body) { return this.request(path, {method: 'POST', body}); }
 };
-const RECORD_FIELDS = ['data', 'horario', 'codigo', 'servico', 'motivo', 'nif', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs', 'grupo', 'excecao', 'bdp', 'ate', 'conditions_informed'];
+const RECORD_FIELDS = ['data', 'horario', 'codigo', 'codigoFA', 'canal', 'servico', 'motivo', 'nif', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs', 'grupo', 'excecao', 'bdp', 'ate', 'conditions_informed', 'reservaNome', 'reservaContacto', 'ordemTrabalho'];
 const RESOURCE_FIELDS = {
   agend: RECORD_FIELDS,
   feriados: ['data', 'desc'], utilizadores: ['utilizador', 'nome', 'email'],
@@ -44,7 +54,7 @@ const DB = {
     this.settingVersions = result.versions;
     this.d.config = {...DEFAULT_CONFIG, ...result.config}; this.configBase = structuredClone(this.d.config);
     for (const table of TABLES.filter(table => table !== 'agend')) {
-      this.d[table] = result[table]; this.bases[table].clear();
+      this.d[table] = result[table] || []; this.bases[table].clear();
       for (const record of this.d[table]) this.baseline(table, record);
     }
     this.merge(result.reservations);
@@ -56,7 +66,7 @@ const DB = {
     this.metadata = result;
     for (const table of TABLES.filter(table => table !== 'agend')) {
       if (this.operations(table).length) continue;
-      this.d[table] = result[table]; this.bases[table].clear();
+      this.d[table] = result[table] || []; this.bases[table].clear();
       for (const record of this.d[table]) this.baseline(table, record);
     }
     if (!SHARED_CFG.some(key => !same(this.d.config[key], this.configBase[key]))) {
@@ -187,6 +197,13 @@ const DB = {
     }
   },
   async persist() { this.saveDirty = true; return this.flush(); },
+  /* qualquer colaborador acrescenta um resíduo à lista partilhada (guardada nas configurações) */
+  async addResiduo(nome) {
+    const result = await Api.request('/app/waste-types', {method: 'POST', body: {nome}});
+    const lista = result.config?.residuos; if (Array.isArray(lista)) { this.d.config.residuos = lista; this.configBase.residuos = structuredClone(lista); }
+    this.settingVersions = result.versions || this.settingVersions; if (result.revision != null) this.revision = Number(result.revision); this.save();
+    return result.nome;
+  },
   async configure(changes) {
     const result = await Api.request('/app/settings', {method: 'PATCH', body: {changes, versions: this.settingVersions}});
     Object.assign(this.configBase, changes); this.settingVersions = result.versions; this.revision = Number(result.revision);
@@ -258,6 +275,6 @@ const LocalFiles = {
 const Files = {
   async list(owner) { return (await Api.get('/documents', {owner})).data; },
   async add({owner, name, blob}) { const body = new FormData(); body.append('owner', owner); body.append('file', blob, name); return (await Api.post('/documents', body)).id; },
-  async get(id) { const response = await fetch('/api/documents/' + encodeURIComponent(id), {credentials: 'same-origin'}); if (!response.ok) throw new Error('Não foi possível abrir o documento.'); return {blob: await response.blob()}; },
+  async get(id) { const response = await Api.raw('/documents/' + encodeURIComponent(id)); if (!response.ok) throw new Error('Não foi possível abrir o documento.'); return {blob: await response.blob()}; },
   del(id) { return Api.request('/documents/' + encodeURIComponent(id), {method: 'DELETE'}); }
 };

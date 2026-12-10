@@ -63,4 +63,10 @@ return [
         'scope' => env('ENTITIES_SCOPE', ''),
     ],
 
+    /* Gestão de Audiências: remetente das notificações enviadas pelo servidor */
+    'audiencias' => [
+        'from' => env('AUDIENCIAS_MAIL_FROM', 'datendimento@funchal.pt'),
+        'from_name' => env('AUDIENCIAS_MAIL_FROM_NAME', 'Câmara Municipal do Funchal'),
+    ],
+
 ];

@@ -130,13 +130,14 @@ class DataImportService
                         $fields[$column] = $this->nullableString($row[$field] ?? null);
                     }
                     $fields['applicant_name'] ??= '[Sem nome no ficheiro]';
-                    $fields['request_code'] = trim($row['codigo']);
+                    $fields['request_code'] = $this->funchalAlertCode($row);
                     $fields += ['submitted_at' => $this->timestamp($row['dataRegisto'] ?? null), 'submission_channel' => ($row['utilizador'] ?? '') === 'pedido_publico' ? 'public' : 'imported', 'updated_at' => now()];
                     if ($requestId) {
                         $version = (int) DB::table('service_requests')->where('id', $requestId)->value('row_version') + 1;
                         DB::table('service_requests')->where('id', $requestId)->update($fields + ['row_version' => $version, 'imported_version' => $version]);
                     } else {
-                        $requestId = DB::table('service_requests')->insertGetId($fields + ['imported_version' => 1, 'created_by_user_id' => $actor, 'created_at' => $this->createdAt($row['_t0'] ?? null)]);
+                        $number = $this->freeRequestNumber($row['numero'] ?? null) ?? app(RequestNumberService::class)->next(isset($fields['submitted_at']) ? CarbonImmutable::parse($fields['submitted_at']) : null);
+                        $requestId = DB::table('service_requests')->insertGetId($fields + ['request_number' => $number, 'imported_version' => 1, 'created_by_user_id' => $actor, 'created_at' => $this->createdAt($row['_t0'] ?? null)]);
                     }
                     if ($group) {
                         $groupRequests[$group] = $requestId;
@@ -217,6 +218,8 @@ class DataImportService
             }
             app(AgendaService::class)->changed();
 
+            app(RequestNumberService::class)->synchronise();
+
             return ['imported' => $counts, 'preview' => $preview];
         }, attempts: 3);
     }
@@ -288,6 +291,11 @@ class DataImportService
                 $operatorLogins[$login] = true;
             }
         }
+        foreach ($data['agend'] as $index => $appointment) {
+            if (is_array($appointment)) {
+                $data['agend'][$index] = $this->shortenLongCodes($appointment);
+            }
+        }
         if (isset($data['config']['precoAno']) && is_scalar($data['config']['precoAno'])) {
             $data['config']['precoAno'] = (string) $data['config']['precoAno'];
         }
@@ -328,6 +336,51 @@ class DataImportService
         ])->validate();
 
         return $data;
+    }
+
+    /**
+     * The Funchal Alerta code is optional: backups made after the change carry it in «codigoFA»;
+     * older files and Access carry it in «codigo», which may also hold the request number.
+     */
+    private function funchalAlertCode(array $row): ?string
+    {
+        $code = array_key_exists('codigoFA', $row) ? trim((string) $row['codigoFA']) : trim((string) ($row['codigo'] ?? ''));
+
+        return $code === '' || $code === 'Pedido' || preg_match('/^\d{4}\/\d{4,}$/', $code) ? null : $code;
+    }
+
+    /**
+     * Some Access rows have free text (notes, several codes) in the code field, which only holds 80 characters.
+     * The first Funchal Alerta code found is kept as the code and the full original text moves to the notes,
+     * so nothing is lost and the import does not fail.
+     */
+    private function shortenLongCodes(array $row): array
+    {
+        foreach (['codigo', 'codigoFA'] as $field) {
+            $value = trim((string) ($row[$field] ?? ''));
+            if (mb_strlen($value) <= 80) {
+                continue;
+            }
+            $row[$field] = preg_match('/FNC\s*-?\s*\d+(?:\s*-\s*\d{2,4})?/iu', $value, $match)
+                ? mb_strtoupper((string) preg_replace('/\s+/u', '', $match[0]))
+                : ($field === 'codigo' ? 'Pedido' : '');
+            $notes = trim((string) ($row['obs'] ?? ''));
+            if (! str_contains($notes, $value)) {
+                $row['obs'] = trim($notes."\n".'Código no Access: '.$value);
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * Keeps the request number from a backup when it is valid and not used by another request.
+     */
+    private function freeRequestNumber(mixed $number): ?string
+    {
+        $number = trim((string) $number);
+
+        return preg_match('/^\d{4}\/\d{4,}$/', $number) && ! DB::table('service_requests')->where('request_number', $number)->exists() ? $number : null;
     }
 
     private function isNonRequest(array $row): bool

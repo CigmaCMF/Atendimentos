@@ -32,6 +32,13 @@ class AuditWorkflowTest extends TestCase
         $this->get('/registos/example?voltar=https://outside.example')->assertViewHas('appPage', fn (array $page): bool => $page['returnUrl'] === '/agenda');
     }
 
+    public function test_separated_pages_load_only_their_own_script(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->get('/estatisticas')->assertOk()->assertViewIs('gestion.estatisticas')->assertSee('js/page-estatisticas.js', false);
+        $this->get('/agenda')->assertOk()->assertViewIs('gestion')->assertDontSee('js/page-estatisticas.js', false);
+    }
+
     public function test_configuration_is_admin_only_and_invalid_urls_do_not_redirect_in_a_loop(): void
     {
         $this->actingAs(User::factory()->create())->get('/configuracao')->assertForbidden();
@@ -81,7 +88,7 @@ class AuditWorkflowTest extends TestCase
         $second = User::factory()->create();
         $send = fn (array $operations, string $session) => $this->postJson('/api/agenda/transactions', ['request_id' => (string) Str::uuid(), 'session' => $session, 'operations' => $operations]);
         $this->actingAs($first);
-        $send([['type' => 'create', 'id' => 'team-reservation', 'data' => ['data' => '2026-10-26', 'horario' => '08:00 - 09:00', 'codigo' => 'Reserva']]], 'first')->assertOk();
+        $send([['type' => 'create', 'id' => 'team-reservation', 'data' => ['data' => '2026-10-26', 'horario' => '08:00 - 09:00', 'codigo' => 'Reserva', 'reservaNome' => 'Maria Silva', 'reservaContacto' => '912 345 678']]], 'first')->assertOk();
         $this->actingAs($second);
         $send([['type' => 'update', 'id' => 'team-reservation', 'version' => 1, 'data' => ['codigo' => 'A agendar']]], 'second')->assertOk();
         $this->assertDatabaseHas('appointments', ['public_id' => 'team-reservation', 'created_by_user_id' => $second->id, 'session_key' => 'second']);

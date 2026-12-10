@@ -80,7 +80,7 @@ class RequestNotificationTest extends TestCase
         $this->assertSame(['telefone', 'sms'], array_column($response->json('data.types'), 'code'));
         $this->assertStringContainsString('02/11/2026', $response->json('data.body'));
         $this->assertStringContainsString('08:00', $response->json('data.body'));
-        $this->assertStringContainsString($appointment->serviceRequest->request_code, $response->json('data.body'));
+        $this->assertStringContainsString($appointment->serviceRequest->request_number, $response->json('data.body'));
         $this->assertSame('+351910000001', $response->json('data.recipient'));
         $this->assertNotNull(NotificationType::withTrashed()->where('code', 'email')->firstOrFail()->deleted_at);
         $this->assertDatabaseCount('request_notifications', 0);

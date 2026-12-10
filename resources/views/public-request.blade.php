@@ -29,7 +29,7 @@
         <form id="requestForm">
           <div class="fields">
             <div class="field"><label for="nif">NIF <span class="required">*</span></label><input id="nif" name="nif" required maxlength="32" autocomplete="off"></div>
-            <div class="field"><label for="request_code">Código Funchal Alerta <span class="required">*</span></label><input id="request_code" name="request_code" required maxlength="80" placeholder="FNC-0000000-26"></div>
+            <div class="field"><label for="request_code">Código Funchal Alerta</label><input id="request_code" name="request_code" maxlength="80" placeholder="FNC-0000000-26 (se existir)"></div>
             <div class="field full"><label for="applicant_name">Nome <span class="required">*</span></label><input id="applicant_name" name="applicant_name" required maxlength="255" autocomplete="name"></div>
             <div class="field"><label for="phone">Telefone <span class="required">*</span></label><input id="phone" name="phone" required maxlength="40" autocomplete="tel"></div>
             <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="255" autocomplete="email"></div>
@@ -93,7 +93,7 @@
     if(!state.date||!state.time)return notice('Selecione a data e o horário pretendidos.','error');
     const button=$('#submitButton');button.disabled=true;button.textContent='A submeter…';
     const payload=Object.fromEntries(new FormData(form).entries());payload.service_date=state.date;payload.starts_at=state.time;
-    try{const result=await api('/api/public/requests',{method:'POST',body:JSON.stringify(payload)});form.reset();state.date=null;state.time=null;await loadMonth();notice(`${result.message} Referência do pedido: ${result.request_id}. Data: ${dateLabel.format(new Date(`${result.service_date}T12:00:00`))}, às ${result.starts_at}.`,'success');}
+    try{const result=await api('/api/public/requests',{method:'POST',body:JSON.stringify(payload)});form.reset();state.date=null;state.time=null;await loadMonth();notice(`${result.message} N.º do pedido: ${result.request_number || result.request_id}. Data: ${dateLabel.format(new Date(`${result.service_date}T12:00:00`))}, às ${result.starts_at}.`,'success');}
     catch(error){notice(error.message,'error');await loadMonth();}
     finally{button.disabled=false;button.textContent='Submeter pedido';}
   });

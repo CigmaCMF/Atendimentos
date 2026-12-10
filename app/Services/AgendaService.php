@@ -9,11 +9,31 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AgendaService
 {
-    public const REQUEST_FIELDS = ['codigo' => 'request_code', 'nome' => 'applicant_name', 'nif' => 'nif', 'telefone' => 'phone', 'email' => 'email', 'morada' => 'address', 'freguesia' => 'parish', 'objetos' => 'requested_items', 'obs' => 'notes'];
+    /** a reserva de um horário mantém-se até esta hora do dia em que é feita */
+    public const RESERVATION_UNTIL = '22:00';
+
+    public const REQUEST_FIELDS = ['codigoFA' => 'request_code', 'nome' => 'applicant_name', 'nif' => 'nif', 'telefone' => 'phone', 'email' => 'email', 'morada' => 'address', 'freguesia' => 'parish', 'objetos' => 'requested_items', 'obs' => 'notes'];
+
+    /** o canal de receção só é usado quando a migração que cria a coluna já foi executada */
+    private static ?bool $hasChannel = null;
+
+    private static ?bool $hasWorkOrder = null;
+
+    /** N.º da Ordem de Trabalho (coluna criada pela migração de 2026-12-09) */
+    public static function hasWorkOrder(): bool
+    {
+        return self::$hasWorkOrder ??= Schema::hasColumn('appointments', 'work_order_number');
+    }
+
+    public static function hasChannel(): bool
+    {
+        return self::$hasChannel ??= Schema::hasColumn('service_requests', 'reception_channel');
+    }
 
     public function query(): Builder
     {
@@ -34,14 +54,20 @@ class AgendaService
 
     public function rows(Builder $query, bool $detail = true): array
     {
-        $columns = $detail ? ['a.*'] : array_map(fn (string $column): string => 'a.'.$column, ['id', 'public_id', 'service_date', 'starts_at', 'ends_at', 'hold_expires_at', 'session_key', 'booking_group_id', 'is_bank', 'exception_reason', 'updated_at', 'created_at', 'row_version', 'imported_from_access', 'registered_at']);
-        array_push($columns, 'r.applicant_name as display_name', 'r.row_version as request_version', 'editor.name as editor_name',
+        $columns = $detail ? ['a.*'] : array_map(fn (string $column): string => 'a.'.$column, ['id', 'public_id', 'service_date', 'starts_at', 'ends_at', 'hold_expires_at', 'session_key', 'booking_group_id', 'is_bank', 'exception_reason', 'type', 'resolution_reason', 'updated_at', 'created_at', 'row_version', 'imported_from_access', 'registered_at']);
+        array_push($columns, 'r.request_number', 'r.request_code as funchal_alert_code', 'r.applicant_name as display_name', 'r.row_version as request_version', 'editor.name as editor_name',
             DB::raw("COALESCE(creator.username, CASE WHEN r.submission_channel = 'public' THEN 'pedido_publico' ELSE '' END) as operator_login"), 'lease.expires_at as edit_expires_at', 'lease.session_key as edit_session_key', 'lease.user_id as edit_owner_user_id',
             DB::raw($this->referenceSql().' as reference_code'), DB::raw($this->outcomeSql().' as outcome'));
         if ($detail) {
             foreach (self::REQUEST_FIELDS as $column) {
                 $columns[] = 'r.'.$column;
             }
+        }
+        if (self::hasChannel()) {
+            $columns[] = 'r.reception_channel';
+        }
+        if (! $detail && self::hasWorkOrder()) {
+            $columns[] = 'a.work_order_number';
         }
         $rows = $query->select($columns)->get();
         $histories = $detail ? AppointmentEvent::query()->whereIn('appointment_id', $rows->pluck('id'))
@@ -62,6 +88,10 @@ class AgendaService
             'data' => $row->service_date,
             'horario' => substr((string) $row->starts_at, 0, 5).' - '.substr((string) $row->ends_at, 0, 5),
             'codigo' => $row->reference_code,
+            'numero' => (string) ($row->request_number ?? ''),
+            'codigoFA' => (string) ($row->funchal_alert_code ?? ''),
+            'canal' => (string) ($row->reception_channel ?? ''),
+            'ordemTrabalho' => (string) ($row->work_order_number ?? ''),
             'servico' => $row->outcome,
             'utilizador' => $row->operator_login ?? '',
             'dataRegisto' => $row->registered_at ?? '',
@@ -85,12 +115,18 @@ class AgendaService
         if (! $detail && isset($row->display_name)) {
             $result['nome'] = $row->display_name;
         }
+        /* reservas: nome e contacto da pessoa ficam guardados no campo de texto livre da marcação */
+        if (($row->type ?? null) === 'reservation') {
+            $contact = json_decode((string) ($row->resolution_reason ?? ''), true);
+            $result['reservaNome'] = (string) ($contact['nome'] ?? '');
+            $result['reservaContacto'] = (string) ($contact['contacto'] ?? '');
+        }
         if ($detail) {
             foreach (self::REQUEST_FIELDS as $field => $column) {
-                $result[$field] = (string) ($row->$column ?? ($field === 'codigo' ? $row->reference_code : ''));
+                $result[$field] = (string) ($row->$column ?? '');
             }
             $result['codigo'] = $row->reference_code;
-            $result['motivo'] = $row->resolution_reason ?? '';
+            $result['motivo'] = ($row->type ?? null) === 'reservation' ? '' : ($row->resolution_reason ?? '');
             $result['historico'] = $row->history ?? '';
             $result['_detail'] = true;
         }
@@ -137,7 +173,7 @@ class AgendaService
             if (in_array($filters['code'], ['A agendar', 'Reserva', 'TOLERÂNCIA'], true)) {
                 $query->whereRaw($this->referenceSql().' = ?', [$filters['code']]);
             } else {
-                $query->where(fn (Builder $q) => $q->where('r.request_code', $filters['code'])->orWhere('a.closure_code', $filters['code']));
+                $query->where(fn (Builder $q) => $q->where('r.request_number', $filters['code'])->orWhere('r.request_code', $filters['code'])->orWhere('a.closure_code', $filters['code']));
             }
         }
         if (($filters['periodo'] ?? '') === 'futuros') {
@@ -150,6 +186,8 @@ class AgendaService
             $digits = preg_replace('/\s/u', '', $text);
             if (preg_match('/^\d{9}$/', $digits)) {
                 $query->where('r.nif', $digits);
+            } elseif (preg_match('/^\d{4}\/\d{1,6}$/', $text)) {
+                $query->where('r.request_number', sprintf('%s/%04d', substr($text, 0, 4), (int) substr($text, 5)));
             } elseif (preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$/', $text)) {
                 try {
                     $query->where('a.service_date', CarbonImmutable::createFromFormat('!d/m/Y', $text)->toDateString());
@@ -158,7 +196,7 @@ class AgendaService
                 }
             } else {
                 $query->where(function (Builder $sub) use ($text) {
-                    foreach (['r.request_code', 'creator.username', 'r.applicant_name', 'r.address', 'r.parish', 'r.requested_items', 'r.notes', 'r.phone', 'r.email'] as $column) {
+                    foreach (['r.request_number', 'r.request_code', 'creator.username', 'r.applicant_name', 'r.address', 'r.parish', 'r.requested_items', 'r.notes', 'r.phone', 'r.email'] as $column) {
                         $sub->orWhere($column, 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text).'%');
                     }
                 });
@@ -186,7 +224,8 @@ class AgendaService
             $requestVersions = $requestRecords->pluck('row_version', 'id')->all();
             $leases = DB::table('appointment_edit_locks')->whereIn('appointment_id', $existing->pluck('id'))->lockForUpdate()->get()->keyBy('appointment_id');
             foreach ($existing as $row) {
-                $row->reference_code = $requestRecords->get($row->service_request_id)?->request_code ?? match ($row->type) {
+                $request = $requestRecords->get($row->service_request_id);
+                $row->reference_code = ($request?->request_code ?: $request?->request_number) ?: match ($row->type) {
                     'hold' => 'A agendar', 'reservation' => 'Reserva', default => $row->closure_code ?? 'TOLERÂNCIA',
                 };
                 $row->outcome = Appointment::outcomeFor($row->status, $row->cancellation_type);
@@ -249,12 +288,34 @@ class AgendaService
                     throw ValidationException::withMessages(['codigo' => 'Um pedido confirmado não pode ser convertido numa reserva ou tolerância.']);
                 }
                 $outcome = array_key_exists('servico', $input) ? (string) ($input['servico'] ?? '') : (string) ($old?->outcome ?? '');
-                $reason = array_key_exists('motivo', $input) ? (string) ($input['motivo'] ?? '') : (string) ($old?->resolution_reason ?? '');
+                $reason = array_key_exists('motivo', $input) ? (string) ($input['motivo'] ?? '') : ($old?->type === 'reservation' ? '' : (string) ($old?->resolution_reason ?? ''));
+                if ($type === 'reservation') {
+                    /* uma reserva exige o nome e o contacto da pessoa e só é válida até às 22h00 do dia em que é feita */
+                    $previous = $old?->type === 'reservation' ? (json_decode((string) $old->resolution_reason, true) ?: []) : [];
+                    $holder = ['nome' => trim((string) ($input['reservaNome'] ?? $previous['nome'] ?? '')), 'contacto' => trim((string) ($input['reservaContacto'] ?? $previous['contacto'] ?? ''))];
+                    if ($holder['nome'] === '' || $holder['contacto'] === '') {
+                        throw ValidationException::withMessages(['reservaNome' => 'Indique o nome e o contacto da pessoa que fica com a reserva.']);
+                    }
+                    if ($old?->type !== 'reservation' && now()->format('H:i') >= self::RESERVATION_UNTIL) {
+                        throw ValidationException::withMessages(['codigo' => 'As reservas só podem ser feitas até às 22h00.']);
+                    }
+                    $reason = json_encode($holder, JSON_UNESCAPED_UNICODE);
+                }
                 if ($type !== 'collection' && $outcome !== '') {
                     throw ValidationException::withMessages(['servico' => 'Apenas os pedidos de recolha podem ser validados ou cancelados.']);
                 }
                 if (! in_array($outcome, ['', 'Sim', 'Não', 'Cancelado pelo Munícipe', 'Cancelado pelo Departamento', 'Outro'], true)) {
                     throw ValidationException::withMessages(['servico' => 'Estado do serviço inválido.']);
+                }
+                $workOrder = null;
+                if (array_key_exists('ordemTrabalho', $input) && (self::hasWorkOrder() || trim((string) ($input['ordemTrabalho'] ?? '')) !== '')) {
+                    if (! self::hasWorkOrder()) {
+                        throw ValidationException::withMessages(['ordemTrabalho' => 'O servidor ainda não tem o campo N.º da Ordem de Trabalho. É preciso correr «php artisan migrate».']);
+                    }
+                    $workOrder = trim((string) ($input['ordemTrabalho'] ?? ''));
+                    if ($type !== 'collection' && $workOrder !== '') {
+                        throw ValidationException::withMessages(['ordemTrabalho' => 'Apenas os pedidos de recolha têm Ordem de Trabalho.']);
+                    }
                 }
                 if (in_array($outcome, ['Não', 'Outro'], true) && trim($reason) === '') {
                     throw ValidationException::withMessages(['motivo' => 'Indique o motivo.']);
@@ -267,7 +328,7 @@ class AgendaService
                     $this->validateDate($date);
                 }
                 if ($old && $old->type === 'collection') {
-                    $editsApplicant = array_intersect(array_keys($input), array_keys(self::REQUEST_FIELDS)) !== [];
+                    $editsApplicant = array_intersect(array_keys($input), [...array_keys(self::REQUEST_FIELDS), 'codigo', 'canal']) !== [];
                     $moves = array_intersect(array_keys($input), ['data', 'horario']) !== [];
                     $cancels = array_key_exists('servico', $input) && preg_match('/^cancelad|^outro$/iu', $outcome);
                     if (($editsApplicant || $moves || $cancels) && ($old->status !== 'confirmed' || $old->service_date < now()->toDateString())) {
@@ -291,6 +352,16 @@ class AgendaService
                             $fields[$column] = $input[$field] ?? '';
                         }
                     }
+                    if (array_key_exists('canal', $input) && self::hasChannel()) {
+                        $fields['reception_channel'] = trim((string) $input['canal']) ?: null;
+                    }
+                    /* the Funchal Alerta code is optional; older clients still send it as «codigo» */
+                    if (! array_key_exists('codigoFA', $input) && array_key_exists('codigo', $input) && ! in_array($code, ['Pedido', $requestRecords->get($requestId)?->request_number], true)) {
+                        $fields['request_code'] = $code;
+                    }
+                    if (array_key_exists('request_code', $fields)) {
+                        $fields['request_code'] = trim((string) $fields['request_code']) ?: null;
+                    }
                     if ($old?->service_request_id && $fields !== []) {
                         $nextRequest = array_replace((array) $requestRecords->get($requestId), $fields);
                         foreach (['applicant_name', 'nif', 'phone', 'address', 'parish', 'requested_items'] as $required) {
@@ -310,7 +381,7 @@ class AgendaService
                             }
                         }
                         $confirmation = $actor && ! $isBank ? ['conditions_informed_at' => now(), 'conditions_informed_by_user_id' => $actor->id] : [];
-                        $requestId = ServiceRequest::query()->create($fields + $confirmation + ['submitted_at' => now(), 'submission_channel' => $actor ? 'staff' : 'public', 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()])->id;
+                        $requestId = ServiceRequest::query()->create($fields + $confirmation + ['request_number' => app(RequestNumberService::class)->next(), 'submitted_at' => now(), 'submission_channel' => $actor ? 'staff' : 'public', 'created_by_user_id' => $actor?->id, 'created_at' => now(), 'updated_at' => now()])->id;
                         $changedRequests[$requestId] = true;
                     } elseif ($fields !== []) {
                         if ($old?->service_request_id) {
@@ -329,13 +400,13 @@ class AgendaService
                 }
                 $expires = match ($type) {
                     'hold' => now()->addMinutes(6),
-                    'reservation' => $old?->type === 'reservation' ? $old->hold_expires_at : now()->addHour(),
+                    'reservation' => $old?->type === 'reservation' ? $old->hold_expires_at : now()->setTimeFromTimeString(self::RESERVATION_UNTIL.':00'),
                     default => null,
                 };
                 $action = ! $old ? 'created' : ($old->type === 'hold' && $type === 'collection' ? 'booked' : ($old->service_date !== $date || substr($old->starts_at, 0, 5) !== $start ? 'rescheduled' : ($old->outcome !== $outcome ? 'validated' : 'updated')));
                 $messages = ['created' => match ($type) {
                     'hold' => 'Horário selecionado', 'reservation' => 'Reserva registada', 'tolerance' => 'Tolerância registada', default => 'Pedido registado'
-                }, 'booked' => 'Agendado', 'rescheduled' => 'Reagendado', 'validated' => 'Serviço atualizado: '.$outcome.($reason ? ' — '.$reason : ''), 'updated' => 'Dados atualizados'];
+                }, 'booked' => 'Agendado', 'rescheduled' => 'Reagendado', 'validated' => 'Serviço atualizado: '.$outcome.($reason ? ' — '.$reason : '').($outcome === 'Sim' && $workOrder ? ' · N.º da Ordem de Trabalho: '.$workOrder : ''), 'updated' => $workOrder !== null && $workOrder !== (string) ($old?->work_order_number ?? '') ? 'N.º da Ordem de Trabalho: '.($workOrder !== '' ? $workOrder : '(retirado)') : 'Dados atualizados'];
                 $message = $messages[$action].' em '.now()->format('d/m/Y H:i:s').' por '.($actor?->username ?? 'pedido_publico');
                 if ($action === 'rescheduled') {
                     $message .= ' ('.$old->service_date.' '.substr($old->starts_at, 0, 5).' → '.$date.' '.$start.')';
@@ -356,6 +427,9 @@ class AgendaService
                     'is_bank' => $input['bdp'] ?? $old?->is_bank ?? false,
                     'row_version' => ($old?->row_version ?? 0) + 1, 'updated_at' => now(),
                 ];
+                if ($workOrder !== null) {
+                    $values['work_order_number'] = $workOrder !== '' ? $workOrder : null;
+                }
                 if ($old?->type === 'reservation' && $type === 'hold') {
                     $values['created_by_user_id'] = $actor?->id;
                 }
@@ -429,7 +503,7 @@ class AgendaService
 
     public function referenceSql(): string
     {
-        return "COALESCE(r.request_code, CASE a.type WHEN 'hold' THEN 'A agendar' WHEN 'reservation' THEN 'Reserva' ELSE COALESCE(a.closure_code, 'TOLERÂNCIA') END)";
+        return "COALESCE(NULLIF(r.request_code, ''), r.request_number, CASE a.type WHEN 'hold' THEN 'A agendar' WHEN 'reservation' THEN 'Reserva' ELSE COALESCE(a.closure_code, 'TOLERÂNCIA') END)";
     }
 
     public function outcomeSql(): string

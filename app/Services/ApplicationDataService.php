@@ -15,14 +15,15 @@ class ApplicationDataService
         'alertas' => ['table' => 'announcements', 'fields' => ['texto' => 'message', 'inicio' => 'starts_on', 'fim' => 'ends_on', 'importante' => 'important', 'autor' => 'actor_username', 'autorNome' => 'actor_name', 'criado' => 'created_at'], 'admin' => false],
     ];
 
-    public const CONFIG_KEYS = ['agendaDesde', 'agendaAte', 'limiteDia', 'precoAno', 'precoPart', 'precoEmp', 'txtNotas', 'txtNaoRecolhe', 'txtEspecificidades', 'linkOperadores', 'pastaFolhasTxt', 'apiAuto'];
+    public const CONFIG_KEYS = ['agendaDesde', 'agendaAte', 'limiteDia', 'precoAno', 'precoPart', 'precoEmp', 'txtNotas', 'txtNaoRecolhe', 'txtEspecificidades', 'linkOperadores', 'pastaFolhasTxt', 'apiAuto', 'canais', 'residuos', 'residuosRever', 'smsAtivo'];
 
     public const CONFIG_RULES = [
         'agendaDesde' => ['sometimes', 'date_format:Y-m-d'], 'agendaAte' => ['sometimes', 'date_format:Y-m-d'],
-        'limiteDia' => ['sometimes', 'integer', 'min:1', 'max:6'], 'apiAuto' => ['sometimes', 'boolean'],
+        'limiteDia' => ['sometimes', 'integer', 'min:1', 'max:6'], 'apiAuto' => ['sometimes', 'boolean'], 'smsAtivo' => ['sometimes', 'boolean'],
         'precoPart' => ['sometimes', 'numeric', 'min:0', 'max:100000'], 'precoEmp' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
         'precoAno' => ['sometimes', 'string', 'max:20'], 'linkOperadores' => ['sometimes', 'nullable', 'url:http,https', 'max:2000'],
         'pastaFolhasTxt' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        'canais' => ['sometimes', 'array', 'min:1', 'max:40'], 'canais.*' => ['required', 'string', 'max:60', 'distinct'], 'residuos' => ['sometimes', 'array', 'max:400'], 'residuos.*' => ['required', 'string', 'max:120', 'distinct'], 'residuosRever' => ['sometimes', 'array', 'max:400'], 'residuosRever.*' => ['required', 'string', 'max:120'],
         'txtNotas' => ['sometimes', 'nullable', 'string', 'max:4000000'], 'txtNaoRecolhe' => ['sometimes', 'nullable', 'string', 'max:4000000'], 'txtEspecificidades' => ['sometimes', 'nullable', 'string', 'max:4000000'],
     ];
 
@@ -178,6 +179,79 @@ class ApplicationDataService
 
             return ['config' => array_intersect_key($this->agenda->settings(), array_flip(self::CONFIG_KEYS)), 'versions' => $this->settingVersions(), 'revision' => $this->agenda->revision()];
         });
+    }
+
+    /** Lista inicial de resíduos, usada enquanto ninguém alterar a lista (igual à do navegador). */
+    public const DEFAULT_WASTE = [
+        'Sofá', 'Sofá-cama', 'Cadeirão / poltrona', 'Cadeira', 'Mesa', 'Mesa de cabeceira', 'Colchão de casal', 'Colchão de solteiro',
+        'Estrado / base de cama', 'Cama (estrutura)', 'Berço', 'Roupeiro', 'Cómoda', 'Armário', 'Estante', 'Móvel de TV', 'Secretária',
+        'Frigorífico', 'Arca congeladora', 'Máquina de lavar roupa', 'Máquina de lavar loiça', 'Máquina de secar roupa', 'Fogão', 'Forno',
+        'Micro-ondas', 'Esquentador', 'Termoacumulador', 'Televisor', 'Computador / monitor', 'Ar condicionado', 'Bicicleta',
+        'Carrinho de bebé', 'Tapete', 'Porta', 'Madeiras / paletes (máx. 1,1 m³)',
+    ];
+
+    /** Qualquer colaborador acrescenta um resíduo à lista partilhada (guardada nas configurações; não precisa de migração). */
+    public function addWasteType(string $name, User $actor): array
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+        /* um resíduo de cada vez e sem quantidade: «2 × Cadeira» fica «Cadeira»; frases com vários objetos são recusadas */
+        $name = trim((string) preg_replace('/^\d{1,3}\s*(?:[x×]\s*)?/iu', '', $name));
+        abort_if($name === '', 422, 'Indique o nome do resíduo.');
+        abort_if(preg_match('/[,;](?![^(]*\))/u', $name) === 1, 422, 'Indique um resíduo de cada vez (sem vírgulas).');
+        abort_if(mb_strlen($name) > 60, 422, 'O nome do resíduo pode ter no máximo 60 caracteres.');
+        abort_if(($reason = self::notAnObject($name)) !== null, 422, $reason);
+        $name = mb_strtoupper(mb_substr($name, 0, 1)).mb_substr($name, 1);
+
+        return DB::transaction(function () use ($name, $actor): array {
+            DB::table('application_locks')->where('name', 'data')->lockForUpdate()->first();
+            $current = DB::table('application_settings')->where('key', 'residuos')->lockForUpdate()->first();
+            $list = $current ? (array) json_decode($current->value, true) : self::DEFAULT_WASTE;
+            $exists = collect($list)->first(fn ($item): bool => mb_strtolower(trim((string) $item)) === mb_strtolower($name));
+            if ($exists === null) {
+                abort_if(count($list) >= 400, 422, 'A lista de resíduos atingiu o limite de 400 resíduos.');
+                $list[] = $name;
+                DB::table('application_settings')->updateOrInsert(['key' => 'residuos'], ['value' => json_encode(array_values($list), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'row_version' => ($current?->row_version ?? 0) + 1, 'updated_by_user_id' => $actor->id, 'created_at' => $current?->created_at ?? now(), 'updated_at' => now()]);
+                $this->agenda->changed();
+                $this->audit($actor, 'settings.waste_type_added', ['name' => $name]);
+                /* acrescentado por quem não é administrador: fica «por rever» nas configurações */
+                if (! $actor->isAdministrator()) {
+                    $review = DB::table('application_settings')->where('key', 'residuosRever')->lockForUpdate()->first();
+                    $pending = $review ? (array) json_decode($review->value, true) : [];
+                    $pending[] = $name;
+                    DB::table('application_settings')->updateOrInsert(['key' => 'residuosRever'], ['value' => json_encode(array_values(array_unique($pending)), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'row_version' => ($review?->row_version ?? 0) + 1, 'updated_by_user_id' => $actor->id, 'created_at' => $review?->created_at ?? now(), 'updated_at' => now()]);
+                }
+            }
+
+            return ['nome' => $exists ?? $name, 'config' => array_intersect_key($this->agenda->settings(), array_flip(self::CONFIG_KEYS)), 'versions' => $this->settingVersions(), 'revision' => $this->agenda->revision()];
+        });
+    }
+
+    /** palavras que indicam uma frase ou um pedido, e não o nome de um objeto */
+    public const NOT_OBJECT_WORDS = ['pedido', 'pedidos', 'recolha', 'recolhas', 'recolher', 'lixo', 'lixos', 'residuo', 'residuos', 'municipe', 'municipes', 'para', 'que', 'quer', 'querem', 'precisa', 'precisam', 'solicita', 'solicitam', 'favor', 'varios', 'varias', 'diversos', 'diversas', 'etc', 'outros', 'outras', 'coisas', 'tem', 'pretende', 'porque', 'pois', 'morada', 'telefone', 'contacto'];
+
+    /** devolve o motivo quando o texto não parece o nome de um objeto (null quando parece) */
+    public static function notAnObject(string $name): ?string
+    {
+        $bare = trim((string) preg_replace('/\([^)]*\)/u', '', $name));
+        $words = array_values(array_filter(preg_split('/[\s\/-]+/u', $bare) ?: [], fn (string $w): bool => $w !== '' && ! in_array(self::plain($w), ['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'em'], true)));
+        foreach ($words as $word) {
+            if (in_array(self::plain($word), self::NOT_OBJECT_WORDS, true)) {
+                return '«'.$word.'» não faz parte do nome de um objeto. Escreva só o objeto (ex.: Sofá, Colchão); as informações sobre o pedido vão para «Outros detalhes do pedido».';
+            }
+        }
+        if (mb_strlen($bare) > 40 || count($words) > 4) {
+            return 'O nome do objeto deve ser curto (até 4 palavras e 40 caracteres). Informações sobre o pedido vão para «Outros detalhes do pedido».';
+        }
+        if (preg_match('/[.?!:]/u', $bare) === 1 || preg_match('/\d/u', $bare) === 1) {
+            return 'O nome do objeto não pode ter números nem pontuação de frase. A quantidade escreve-se à frente (ex.: 3 cadeiras).';
+        }
+
+        return null;
+    }
+
+    private static function plain(string $text): string
+    {
+        return mb_strtolower((string) preg_replace('/\p{Mn}/u', '', \Normalizer::normalize($text, \Normalizer::FORM_D) ?: $text));
     }
 
     public function settingVersions(): array

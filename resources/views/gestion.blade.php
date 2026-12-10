@@ -1,11 +1,17 @@
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
-<script>window.CIGMA_PAGE = @json($appPage); window.CIGMA_ROUTES = @json($appRoutes); window.CIGMA_USER = @json($appUser); window.CIGMA_CSRF = @json(csrf_token()); window.CIGMA_ENTITIES_API_URL = @json(config('services.entities.url')); window.CIGMA_ENTITIES_API_CONFIGURED = @json(app(\App\Services\EntitiesApiClient::class)->configured());</script>
+<script>window.CIGMA_PAGE = @json($appPage); window.CIGMA_ROUTES = @json($appRoutes); window.CIGMA_USER = @json($appUser); window.CIGMA_MAINT = @json($appMaintenance ?? null); window.CIGMA_CSRF = @json(csrf_token()); window.CIGMA_ENTITIES_API_URL = @json(config('services.entities.url')); window.CIGMA_ENTITIES_API_CONFIGURED = @json(app(\App\Services\EntitiesApiClient::class)->configured());</script>
+@php([$pdfLogoWidth, $pdfLogoHeight] = getimagesize(public_path('assets/media/logos/funchal_ambiente.jpg')))
+<script>window.CIGMA_PDF_LOGO = @json(['w' => $pdfLogoWidth, 'h' => $pdfLogoHeight, 'b64' => base64_encode(file_get_contents(public_path('assets/media/logos/funchal_ambiente.jpg')))]);</script>
+@php($pdfRpFile = public_path('assets/media/logos/cmf_remocoes_a_pedido_folha.jpg'))
+@php($pdfRpSize = is_file($pdfRpFile) ? @getimagesize($pdfRpFile) : false)
+<script>window.CIGMA_PDF_LOGO_RP = @json($pdfRpSize ? ['w' => $pdfRpSize[0], 'h' => $pdfRpSize[1], 'b64' => base64_encode(file_get_contents($pdfRpFile))] : null);</script>
 @verbatim
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remoções a Pedido</title>
+<script>try{if(localStorage.getItem('remocoes.tema')==='escuro')document.documentElement.dataset.tema='escuro'}catch(e){}</script>
 <style>
 :root{
   --navy:#16243d; --navy-2:#20324f; --navy-3:#2b3f60;
@@ -109,10 +115,14 @@ h1.h{font-size:21px;margin:0;color:var(--navy);font-weight:700}
 .tag.aud{background:#e6eef9;color:#2a4f86}
 .tag.reu{background:#f4e9f2;color:#7d3a72}
 .tag.off{background:var(--err-soft);color:var(--err)}
+.tag.on{background:#e3f4e8;color:#1d6b38}
 
 /* fields */
 .fg{display:grid;gap:14px 16px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .fg .full{grid-column:1/-1}
+.canl{display:flex;flex-direction:column;gap:6px}.canr{display:flex;align-items:center;gap:6px}.canr .in{flex:1}.cann{width:22px;text-align:right;color:var(--muted);font-size:12px}
+.fg3{display:grid;gap:14px 16px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+@media (max-width:760px){.fg3{grid-template-columns:1fr}}
 .f label,.lbl{display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;letter-spacing:.02em}
 .f label .req{color:var(--err)}
 .in,select.in,textarea.in{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 10px;background:var(--surface);min-height:36px;outline:none}
@@ -128,6 +138,36 @@ fieldset:disabled select.in{appearance:none}
 .ig{display:flex;gap:6px}
 .ig .in{flex:1}
 .chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;user-select:none}
+.objp{display:grid;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface)}.objp.bad{border-color:var(--err);box-shadow:0 0 0 3px rgba(185,28,28,.12)}
+.objp{gap:14px;padding:14px}.objt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:8px}.objn0{background:var(--navy);color:#fff;border-radius:999px;font-size:11px;padding:1px 8px;letter-spacing:0}
+.objsel{border:1px solid var(--line-2);border-radius:9px;background:var(--surface-2);max-height:260px;overflow:auto}.objvazio{padding:14px;color:var(--faint);font-size:13px;text-align:center}
+.objr{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-top:1px solid var(--line-2)}.objr:first-child{border-top:0}.objr.novo{animation:objfl 1.4s ease}@keyframes objfl{from{background:var(--ok-soft)}to{background:transparent}}
+.objnm{font-weight:600;font-size:13.5px}.objr .ibtn{width:28px;height:28px}.objr .qty button{width:28px;height:28px}.objr .qty input{width:40px;height:28px;font-size:14px}
+.objadd{display:grid;gap:8px}.objadd .objt{margin-bottom:0}.objh{margin:-2px 0 0}
+.objprev{border:1px solid var(--teal-line);background:var(--teal-soft);border-radius:10px;padding:12px 14px;display:grid;gap:10px}.objpl{display:grid;gap:6px}
+.objpr{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:5px 6px 5px 8px}
+.objpr .objpn{border-color:transparent;font-weight:600;padding:4px 8px;min-height:0}.objpr .objpn:hover,.objpr .objpn:focus{border-color:var(--line)}.objpr .qty button{width:28px;height:28px}.objpr .qty input{width:40px;height:28px}
+.objtg{border-radius:999px;padding:2px 9px}.objtg.ex{background:var(--ok-soft);color:var(--ok)}.objtg.nv{background:#fbe7f3;color:var(--accent)}.objtg.nr{background:var(--warn-soft);color:var(--warn)}.objtg.er{background:var(--err-soft);color:var(--err)}
+.objpe,.objpp{grid-column:1/-1;font-size:12.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 4px 3px}.objpe{color:var(--err);flex-wrap:nowrap;align-items:flex-start}.objpe span{flex:1}.objpe svg{margin-top:2px}.objpe svg,.objerr svg{width:14px;height:14px;flex:none}.objpp{color:var(--muted)}
+.objpp button{border:1px solid var(--teal-line);background:var(--teal-soft);border-radius:999px;padding:2px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--text)}.objpp button:hover{border-color:var(--teal)}
+.objerr{flex-basis:100%;display:flex;gap:8px;align-items:flex-start;background:var(--err-soft);color:var(--err);border-radius:8px;padding:8px 12px;font-size:12.5px}.objsep{align-self:center;font-size:12px;color:var(--muted);margin-left:4px}
+.resr.rev{border-color:#e8b4d6;background:#fdf3f9}.resr .rtag{font-size:10.5px;font-weight:700;color:var(--accent);background:#fbe7f3;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}.qty button{border:0;background:transparent;width:24px;height:24px;cursor:pointer;font-size:17px;line-height:1;color:var(--text)}.qty button:hover{background:var(--bg)}
+.qty input{width:34px;height:24px;text-align:center;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);font:inherit;font-weight:700;background:transparent;color:var(--text)}
+.objbusca{display:flex;gap:8px;align-items:stretch}.objbi{position:relative;flex:1}.objbi svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted)}.objbi .in{padding-left:36px;min-height:40px;font-size:14px}.objbusca .btn{flex:none}
+.objc{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;padding:2px}.objc.objlista{max-height:236px;border:1px solid var(--line-2);border-radius:9px;padding:10px;align-content:flex-start}
+.objsem{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}.objfim{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12.5px;color:var(--muted)}
+.objnovo{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end}.objnovo .qty button{width:34px;height:38px}.objnovo .qty input{width:52px;height:38px}
+.objc button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--text)}.objc button:hover{border-color:var(--navy)}
+.objc button.sel{background:var(--teal-soft);border-color:var(--teal-line);color:var(--text)}.objc button.sel b{color:var(--teal)}.objc button.ver{border:0;background:none;color:var(--navy);text-decoration:underline;padding:4px 2px;font-weight:600}.objc:empty{display:none}.objc button.novo{border-style:dashed;border-color:var(--accent);color:var(--accent);font-weight:600;display:inline-flex;align-items:center;gap:5px}.objc button.novo svg{width:13px;height:13px}
+.resl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:340px;overflow:auto;margin-top:10px;padding:2px}.resr{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 12px;background:var(--surface)}.resn{flex:1;min-width:0;font-size:13px}.resr .ibtn{width:28px;height:28px}
+.msug{margin-top:8px;display:grid;gap:6px}.msug-t{font-size:12px;color:var(--muted)}
+.msug-i{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer}
+.msug-i:hover{border-color:var(--navy)}.msug-c{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:5px;border:1.5px solid var(--line);color:transparent}.msug-c svg{width:13px;height:13px}
+.msug-i.on{border-color:var(--ok);background:var(--ok-soft)}.msug-i.on .msug-c{background:var(--ok);border-color:var(--ok);color:#fff}
+.msug-i.fora{cursor:not-allowed;background:var(--err-soft,#fdecec);border-color:#f0c4c4}.msug-i.fora .msug-c{border-color:var(--err);color:var(--err)}.msug-i.fora .msug-o{color:var(--err)}
+#fregHint svg{width:13px;height:13px;vertical-align:-2px}
+.msug-m{flex:1;min-width:0}.msug-f{color:var(--muted)}.msug-o{flex:none;font-size:11.5px;color:var(--muted)}
 .chk input{accent-color:var(--teal);width:16px;height:16px}
 
 /* tables */
@@ -159,6 +199,7 @@ table.t td.wrap{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-spa
 .al svg.i{margin-top:1px}
 .al.warn{background:var(--warn-soft);border-color:#f2d3a3;color:#6d4300}
 .al.err{background:var(--err-soft);border-color:#efc4c0;color:#7c1a14}
+.maintbar{margin:12px clamp(28px, 3.5vw, 96px) 0}.maintbar .al{align-items:flex-start}.maintbar .al>div{flex:1}.maintbar code{background:#fff;border:1px solid #f2d3a3;border-radius:6px;padding:3px 8px;font-size:12.5px;display:inline-block;margin:6px 6px 0 0;user-select:all}.maintbar ul{margin:4px 0 0 18px;padding:0}
 .al.info{background:var(--teal-soft);border-color:var(--teal-line);color:#1d4b61}
 .al.ok{background:var(--ok-soft);border-color:#b9dfc7;color:#1e5534}
 .al b{display:block;margin-bottom:2px}
@@ -225,15 +266,51 @@ table.t td.wrap{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-spa
 
 /* stats */
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+/* estatísticas: estado dos pedidos e freguesias */
+:root{--s-ag:#2b6cb0;--s-can:#c8702a}
+.stgrid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2.2fr);gap:16px;margin-bottom:16px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.sw.s-ag{background:var(--s-ag)}.sw.s-can{background:var(--s-can)}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0}
+.leg b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.sthero{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:12px}
+.sthero .l{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--muted)}
+.sthero .v{font-size:34px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1}
+.st100{display:flex;gap:2px;height:14px;margin:4px 0 8px}
+.st100 i{display:block;height:100%;min-width:3px}
+.st100 i:first-child{border-radius:4px 0 0 4px}.st100 i:last-child{border-radius:0 4px 4px 0}.st100 i:only-child{border-radius:4px}
+.s-ag{background:var(--s-ag)}.s-can{background:var(--s-can)}
+.stl{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.stl td{padding:7px 0;border-bottom:1px solid var(--line-2)}
+.stl td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--navy);width:48px}
+.stl td.p{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);width:48px}
+.stl tr.m td{font-weight:700;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stl tr.sub td{color:var(--muted);font-size:12.5px;padding:5px 0}.stl tr.sub td:first-child{padding-left:18px}
+.stl tr.sub td.n{color:var(--text);font-weight:600}
+.ftab{width:100%;border-collapse:collapse;font-size:13px}
+.ftab th{font-size:11px;font-weight:700;letter-spacing:.03em;color:var(--muted);text-align:right;padding:0 10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ftab th:first-child,.ftab td:first-child{text-align:left;padding-left:0}
+.ftab th.bh{text-align:left;width:38%}
+.ftab td{padding:6px 10px;border-bottom:1px solid var(--line-2);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftab td.tot{font-weight:700;color:var(--navy)}
+.ftab td.pc{color:var(--muted)}
+.ftab tbody tr:hover td{background:var(--surface-2)}
+.ftab tfoot td{font-weight:700;color:var(--navy);border-top:1px solid var(--line);border-bottom:0;background:var(--amber-soft)}
+.ftab .zero{color:var(--faint)}
+.fbar{display:flex;gap:2px;height:12px;align-items:stretch}
+.fbar i{display:block;min-width:2px}
+.fbar i:first-child{border-radius:4px 0 0 4px}.fbar i:last-child{border-radius:0 4px 4px 0}.fbar i:only-child{border-radius:4px}
+@media (max-width:1100px){.stgrid{grid-template-columns:1fr}}
 .bars{display:flex;flex-direction:column;gap:9px}
 .bar{display:grid;grid-template-columns:170px 1fr 48px;gap:10px;align-items:center;font-size:12.5px}
 .bar .bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar .bt{height:14px;background:var(--line-2);border-radius:3px;overflow:hidden}
-.bar .bt i{display:block;height:100%;background:var(--teal);border-radius:3px}
+.bar .bt{height:12px;background:var(--line-2);border-radius:4px;overflow:hidden}
+.bar .bt i{display:block;height:100%;background:var(--s-ag);border-radius:4px}
 .bar .bv{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--navy)}
 .cols{display:flex;align-items:flex-end;gap:6px;height:180px;padding-top:16px}
 .cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
-.cols .c i{display:block;width:100%;max-width:38px;background:var(--teal);border-radius:3px 3px 0 0;min-height:2px}
+.cols .c i{display:block;width:100%;max-width:38px;background:var(--s-ag);border-radius:4px 4px 0 0;min-height:2px}
+.cols .c i.on{background:#1d4f86}
 .cols .c b{font-size:11px;color:var(--navy);font-variant-numeric:tabular-nums}
 .cols .c span{font-size:10.5px;color:var(--muted);white-space:nowrap}
 
@@ -325,6 +402,81 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 .shortcuts button:hover{background:var(--teal-soft)}
 .agt td.h{font-weight:700;color:var(--navy);white-space:nowrap;font-variant-numeric:tabular-nums;width:120px}
 .agt tr.vazio td{color:var(--faint)}
+/* Preços e regras em cartões */
+.view:has(.infg){max-width:2200px;padding-bottom:18px}
+.view:has([data-sb]){max-width:2200px}
+.infg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr);gap:24px;align-items:stretch}
+.infcol{display:flex;flex-direction:column;gap:16px;min-height:0}
+.infcol>.card:last-child{flex:1 1 auto}
+.ach.inh{display:flex;align-items:center;gap:8px}.ach.inh .sp{flex:1}.ach.inh .chips{display:flex;gap:6px;flex-wrap:wrap}
+.infcond,.inftabs{display:flex;flex-direction:column;min-height:0}
+.infcond{flex:1 1 auto}.inftabs{flex:1 1 0!important;min-height:200px}
+.infcol>.card.apoio:not(.inftabs):not(.infcond):last-child{flex:none}
+.infres{padding-bottom:12px!important;border-bottom:1px solid var(--line-2)}
+.inftxt{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 20px 18px;font-size:13.5px;scrollbar-width:thin}
+.inftxt.infoff{display:none}.infprt{display:none}
+@media (max-width:1100px){.infg{grid-template-columns:1fr}.inftxt{overflow:visible}}
+@media (min-width:1101px) and (max-height:820px){.infcond .cnd div>span{display:none}.infcond .cnd b{margin:0}.infcond .cnd{align-items:center}.infcol{gap:12px}}
+@media print{.infg{display:block;height:auto!important}.infcol{display:block}.infcol>.card{margin-bottom:12px}.inftxt{overflow:visible}.inftxt.infoff{display:block}.infprt{display:block;font-weight:700;margin:6px 0}.inftabs .chips{display:none}}
+/* Agenda · vista Dia em cartões (largura toda, duas colunas) */
+.view:has(.agd){max-width:2200px;padding-bottom:18px}
+.agd{display:grid;grid-template-columns:minmax(0,2fr) minmax(340px,1fr);gap:24px;align-items:stretch}
+/* pesquisa da Agenda: por cima do card da agenda, alinhada à direita com ele */
+.agtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(340px,1fr);gap:24px;margin:0 0 12px}
+/* em ecrãs largos a pesquisa fica no cabeçalho, na linha da frase por baixo do título, e termina onde termina o card da agenda */
+.agtop{height:0;margin:0}
+@media (min-width:1101px){.head .agsrch{position:absolute;left:var(--agsx,auto);right:var(--agsr,auto);top:var(--agsy,auto);width:var(--agsw,560px)}}
+@media (max-width:1100px){.head .agsrch{width:100%;justify-self:auto}}.agtop.full{grid-template-columns:1fr}
+.agsrch{position:relative;width:min(100%,560px)}
+/* Agenda: título e subtítulo; por baixo a pesquisa com «Novo pedido» à direita; por baixo os separadores Dia / Mês / Lista */
+.head.aghead{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+.aghead .agbar{display:flex;align-items:center;gap:12px}
+.head.aghead .agsrch{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:auto!important;flex:1 1 auto;min-width:0}
+.aghead .agsrch .in{min-height:42px;border-radius:999px;padding-left:42px}.aghead .agsrch svg{left:16px}
+.aghead .agbar .btn{min-height:42px;border-radius:999px;padding:0 20px;flex:none}
+.aghead .agtabs{padding-top:14px;border-top:1px solid var(--line);gap:8px}.agtop.full .agcell{display:none}.agsrch svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}.agsrch .in{padding-left:38px;background:var(--surface)}
+.agcol{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto;scrollbar-width:none;padding:2px 3px 2px;margin:0 -3px}
+.agcol::-webkit-scrollbar{display:none}
+.agcol>.card:last-child{flex:1 1 auto}
+.agdia{display:flex;flex-direction:column;min-height:0}.agdia>.tw{flex:1 1 auto;min-height:0;overflow:auto}.agdia .agt{height:100%}.agdia .agt thead tr{height:1px}
+.agdn{font-weight:600;color:var(--navy);font-size:13px}.agdn .muted{font-weight:400}
+.agt td{vertical-align:middle}
+.agt tr.vazio td{background:repeating-linear-gradient(-45deg,transparent 0 8px,rgba(0,0,0,.015) 8px 16px)}
+.agfolha{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--text);padding:10px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface-2)}
+.agfolha .i{width:22px;height:22px;color:#c0392b;flex:none}.agfolha span{display:flex;flex-direction:column;min-width:0}.agfolha b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}.agfolha small{font-size:11.5px;color:var(--muted)}
+.agres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.agres>div{border-radius:8px;padding:9px 6px;text-align:center;background:var(--surface-2)}.agres b{display:block;font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}.agres span{font-size:11px;color:var(--muted)}
+.agres .ag b{color:#1f4f86}.agres .ok b{color:var(--ok)}.agres .err b{color:var(--err)}.agres .warn b{color:var(--warn)}.agres .liv b{color:var(--ok)}
+.agbar{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}.agbar i{height:8px;border-radius:3px;background:#e4ebe6}
+.agbar i.ag{background:#2a6cb0}.agbar i.ok{background:#2e9a5b}.agbar i.err{background:#d0533f}.agbar i.r{background:#e0b84a}.agbar i.t{background:#7d3a72}
+.agmh{display:flex;align-items:center;gap:4px}.agmh .sp{flex:1}.agmh .ibtn{width:28px;height:28px}
+.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.mcal>span{font-size:10.5px;font-weight:700;color:var(--muted);padding-bottom:2px}
+.mcal .agmc{position:relative;border:0;background:none;box-shadow:none;min-height:0;height:auto;width:auto;border-radius:7px;padding:6px 0 9px;font:inherit;font-size:12.5px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums}
+.mcal .agmc:hover{background:var(--surface-2)}.mcal .agmc.fo,.mcal .agmc.we{color:var(--faint)}
+.mcal .agmc.td{box-shadow:inset 0 0 0 1.5px var(--teal)}.mcal .agmc.sel{background:var(--teal);color:#fff;font-weight:700}
+.mcal .agmc i{position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#2a6cb0}.mcal .agmc i.full{background:#d0533f}.mcal .agmc.sel i{background:#fff}
+.agpv{display:flex;flex-direction:column;min-height:0}
+/* Agenda · Mês: o calendário ocupa a altura da janela; fins de semana mais estreitos */
+.view:has(.agl){max-width:2200px;padding-bottom:18px}
+.agmes{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.agmes .cal{flex:1 1 auto;min-height:0;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,.5fr) minmax(0,.5fr);grid-template-rows:auto repeat(6,minmax(0,1fr));border-left:0}
+.agmes .cal .d{min-height:0;overflow:hidden}
+.agmes .cal .dh:nth-child(7n),.agmes .cal .d:nth-child(7n){border-right:0}
+.agbar1{height:8px;border-radius:4px;background:#e4ebe6;overflow:hidden}.agbar1 i{display:block;height:100%;background:#2a6cb0;border-radius:4px}
+.aglg{gap:6px!important;font-size:12.5px}.aglg span{display:flex;align-items:center;gap:8px}.aglg i{width:10px;height:10px;border-radius:50%;flex:none}
+/* Agenda · Lista: um cartão com a largura e a altura toda; a tabela faz scroll dentro do cartão */
+.agl{display:flex;flex-direction:column;min-height:0}
+.aglc{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.aglc #cqRes{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.aglc #cqRes>.tw{flex:1 1 auto;min-height:0;overflow:auto}
+.aglc #cqRes thead th{position:sticky;top:0;z-index:1}
+@media (max-width:1100px){.agl{height:auto!important}}.agpv .list{flex:1 1 auto;min-height:0;overflow:auto}
+@media (min-width:1101px) and (max-width:1500px){.agtop:not(.full){grid-template-columns:minmax(0,1fr) 320px;gap:18px}.agd{grid-template-columns:minmax(0,1fr) 320px;gap:18px}.agres span{font-size:10px}.agt td,.agt th{padding-left:8px;padding-right:8px}}
+@media (min-width:1101px) and (max-height:820px){.mcal .agmc{padding:2px 0 6px;font-size:12px}.mcal>span{padding:0}.agres b{font-size:15px}.agres>div{padding:4px 2px}.agcol{gap:12px}.agcol .apoio .acb{padding:6px 16px 10px}.agcol .apoio .ach{padding-top:10px}}
+@media (max-width:1100px){.agd,.agtop{grid-template-columns:1fr}.agcol{overflow:visible}}
+@media (min-width:1101px) and (max-height:900px){.agres b{font-size:17px}.agres>div{padding:6px 4px}.mcal .agmc{padding:4px 0 7px}.apoio .acb{gap:8px}}
+
 .price{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;font-size:13px;align-items:center}
 .price .hd{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .price .v{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
@@ -366,12 +518,18 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 .hcal .hs button.exc{background:#fdf0dc;border:1px dashed #d9a441;color:#8a5a00}
 .hcal .hs button.exc:hover:not(:disabled){background:#e8a33a;border-color:#e8a33a;color:#fff}
 .hcal .dn small.excl{color:#a85f00}
+.hcal .dn .dr{display:flex;align-items:center;gap:2px;min-width:0}
+.hcal .tolb{border:0;background:none;padding:1px 2px;margin:-2px -3px -2px 0;color:#98a1ad;cursor:pointer;opacity:0;border-radius:4px;line-height:0;transition:opacity .12s}
+.hcal .tolb .i{width:12px;height:12px}
+.hcal .dc:hover .tolb,.hcal .tolb:focus-visible{opacity:1}
+.hcal .tolb:hover{color:#7d3a72;background:#f5e9f3}
+@media (hover:none){.hcal .tolb{opacity:.55}}
 .legend i{border:0}
 .pcol.fix{position:sticky;top:88px;max-height:calc(100vh - 100px);overflow:auto;scrollbar-width:thin;padding-bottom:2px}
 .pside.livre{position:static}
 /* Novo pedido: página fixa, colunas com scroll próprio e barra oculta */
 @media (min-width:1101px){
-  .view:has(#nMain){padding-bottom:0}
+  .view:has(#nMain){padding-bottom:0;max-width:none!important;padding-left:clamp(28px,3.5vw,96px);padding-right:clamp(28px,3.5vw,96px)}
   html:has(#nMain){overflow:hidden}
   .pgrid:has(>#nMain){align-items:stretch}
   .pgrid>#nMain,.pgrid>#nSide,.pgrid>#nPrecos{position:static!important;max-height:none!important;align-self:stretch!important;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 3px 16px;margin:0 -3px}
@@ -381,16 +539,110 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
   #nSide .ccond>.cb{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
   #nSide .ccond>.cb::-webkit-scrollbar{display:none}
 }
+/* Novo pedido · passo 1 (dia e horário): calendário + coluna de apoio em cartões; os horários ocupados continuam visíveis (riscados e bloqueados) para manter a ordem 08h-13h */
+.pgrid.pcards>#nPrecos{display:none!important}
+.pgrid.p1 .hcal .hs button:disabled:not(.mine):not(.cur){text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.85}
+.pgrid.p1 .hcal .dc{min-height:72px;padding:7px}
+.pgrid.p1 .hcal{grid-template-rows:auto;grid-auto-rows:1fr}
+/* reservas e campanha lado a lado, por baixo do calendário */
+.nrow{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-height:0}
+.nrow.c2{grid-template-columns:minmax(280px,1fr) minmax(0,1.7fr)}
+.nrow.c2:has(>.camp.vazio){grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr)}
+.nrow>.card{min-height:0}
+.pgrid.p1 .hcal .hs{gap:5px}.pgrid.p1 .hcal .hs button{padding:5px 0}
+
+.apoio .ach{padding:16px 20px 4px;font-size:15px;font-weight:700;color:var(--navy)}
+.apoio .acb{padding:10px 20px 18px;display:flex;flex-direction:column;gap:10px}
+.cnd{display:flex;gap:12px;align-items:center;padding:9px 14px;border-radius:10px;font-size:12.5px;line-height:1.45;font-weight:500}
+.cnd b{display:block;font-size:13px;margin-bottom:2px}
+.cnd .cic{flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}.cnd .cic .i{width:14px;height:14px}
+.cnd.warn{background:#fdf5e7;color:#5c4100}.cnd.warn .cic{background:#e8a33a}.cnd.warn b{color:#5c3b00}
+.cnd.info{background:#edf5f8;color:#2e4f5e}.cnd.info .cic{background:var(--teal)}.cnd.info b{color:#173f52}
+.cnd.neu{background:var(--surface-2);color:var(--muted)}.cnd.neu .cic{background:#8592a3}.cnd.neu b{color:var(--navy)}
+.alink{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;border:0;background:none;padding:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--teal);cursor:pointer;text-decoration:none}.alink .i{width:13px;height:13px}.alink:hover{text-decoration:underline}
+.prq{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.prq th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;text-align:right;padding:0 0 6px}.prq th:first-child,.prq td:first-child{text-align:left}
+.prq td{padding:5px 0;text-align:right;font-weight:600;color:var(--navy)}.prq td:first-child{font-weight:400;color:var(--ink,#25303c)}
+.prq tbody tr+tr td{border-top:1px solid var(--line-2)}
+.rl{gap:0!important;padding-top:4px!important}
+.rli{display:flex;align-items:center;gap:10px;border:0;background:none;padding:8px 0;font:inherit;font-size:13.5px;color:var(--teal);cursor:pointer;text-align:left;text-decoration:none}.rli:hover{color:var(--navy)}
+.otn{margin-top:5px;font-size:12px;color:var(--muted);white-space:nowrap}.otn b{color:var(--navy)}
+.rli .pl{font-weight:700;width:12px;text-align:center}.rli .i{width:13px;height:13px}
+.apoiotxt{font-size:13.5px;max-height:70vh;overflow:auto}
+/* Novo pedido · cartões «Reservas ativas» e «Campanha de recolha» (independentes, por baixo do calendário) */
+.ncard{padding:14px 18px 16px;display:flex;flex-direction:column;min-height:0}
+.npt .sp{flex:1}
+.npt{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;color:var(--navy);margin-bottom:8px;min-height:28px;flex:none}
+.npv{color:var(--muted);font-size:13px}
+.npl{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;scrollbar-width:thin}
+.nprp{font-size:12.5px;color:var(--text);font-weight:600;margin-top:1px}.nprp a{color:var(--muted);font-weight:400;text-decoration:none}.nprp a:hover{color:var(--teal);text-decoration:underline}
+.npr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;justify-content:space-between;background:var(--surface-2);border-radius:8px;padding:7px 10px;font-size:12.5px}.npb{display:flex;gap:4px;align-items:center;margin-left:auto}.npr>div:first-child{flex:1 1 200px}.npr .muted,.nprp a{white-space:nowrap}
+.camptabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;margin-left:8px}.camptabs .chipb{font-size:11px;padding:2px 8px;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.ncard.camp .campb{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px}
+.campimg{border:1px solid var(--line);border-radius:6px;padding:0;background:#fff;cursor:zoom-in;overflow:hidden;display:flex;align-items:center;justify-content:center;line-height:0;align-self:start}
+.campimg img{display:block;height:var(--camp-img,150px);width:auto;max-width:calc(var(--camp-img,150px) * .8);object-fit:contain}
+.camppdf{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:90px;height:120px;font-size:12px;color:var(--muted);line-height:1.2}.camppdf .i{width:24px;height:24px}
+.campinfo{display:flex;flex-direction:column;min-height:0}
+.campnome{font-weight:700;color:var(--navy);font-size:13.5px;line-height:1.3}
+.camplist{display:flex;flex-direction:column;gap:5px;flex:1 1 auto;min-height:0;max-height:var(--camp-list,none);overflow:auto;scrollbar-width:thin;padding-right:2px}
+.camplist .cd{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-2)}
+.camplist .cd.next{background:#fdf6e8;border-color:#e8c27a}
+.camplist .cdt{font-weight:700;font-size:12px;color:var(--navy);white-space:nowrap}
+.camplist .cf{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:1.5}.camplist .cf a{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;text-decoration:none}.camplist .cf a:hover{color:var(--teal);text-decoration:underline}
+/* os cartões ocupam a altura da página: o último de cada coluna estica até ao fundo */
+@media (min-width:1101px){
+  .pgrid.pcards>#nMain>.card:last-child,.pgrid.pcards>#nSide>.card:last-child{flex:1 1 auto}
+  .pgrid.p1>#nMain>.nrow{flex:1 1 auto;min-height:150px}
+  .pgrid.p1>#nMain>.card:first-of-type{flex:none}
+  /* coluna da direita: os três cartões repartem a altura toda (sem espaço vazio por baixo) */
+  .pgrid.p1.pcards>#nSide>.card{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  .pgrid.p1.pcards>#nSide>.card>.acb{flex:1 1 auto}
+}
+/* ecrãs altos: calendário um pouco maior (dias e horários mais altos) */
+@media (min-width:1101px) and (min-height:1200px){
+  .pgrid.p1 .hcal .dc{min-height:92px;padding:8px;gap:7px}
+  .pgrid.p1 .hcal .hs{gap:6px}.pgrid.p1 .hcal .hs button{padding:8px 0;font-size:12px}
+  /* coluna da direita com letra e espaçamentos maiores, para preencher a altura sem grandes vazios */
+  .pgrid.pcards .apoio .ach{padding:20px 24px 6px;font-size:16.5px}.pgrid.pcards .apoio .acb{padding:12px 24px 20px;gap:12px}
+  .pgrid.pcards .cnd{padding:13px 16px;font-size:14px;gap:14px}.pgrid.pcards .cnd .cic{width:28px;height:28px}.pgrid.pcards .cnd .cic .i{width:15px;height:15px}
+  .pgrid.pcards .prq{font-size:14.5px}.pgrid.pcards .prq th{font-size:11.5px;padding-bottom:8px}.pgrid.pcards .prq td{padding:9px 0}
+  .pgrid.pcards .rli{padding:11px 0;font-size:15px}.pgrid.pcards .alink{font-size:13.5px}
+}
+.camplb{display:flex;justify-content:center;background:var(--surface-2);border-radius:8px}.camplb img{max-width:100%;max-height:72vh;object-fit:contain}.camplb iframe{width:100%;height:72vh;border:0}
+.campedt td{padding:4px 6px}.campedt .in{min-width:0}
+@media (min-width:1101px){
+  .pgrid.pcards{grid-template-columns:minmax(0,2fr) minmax(360px,1fr)!important;gap:24px}
+  .pgrid.pcards>#nSide{display:flex;flex-direction:column;gap:16px}
+}
+/* ecrãs mais baixos: o mesmo layout, mais compacto, para caber sem scroll */
+@media (min-width:1101px) and (max-height:1040px){
+  .pgrid.p1 .hcal .dc{min-height:0;padding:6px;gap:4px}.pgrid.p1 .hcal .hs{gap:4px}.pgrid.p1 .hcal .hs button{padding:3px 0}
+  .pgrid.p1 .card>.ch{padding-top:10px;padding-bottom:10px}
+  .ncard{padding:10px 16px 12px}.npt{margin-bottom:6px}.pgrid.p1 #nCamp{--camp-img:118px}
+  .apoio .ach{padding:12px 18px 2px;font-size:14.5px}.apoio .acb{padding:8px 18px 14px;gap:8px}.cnd{padding:9px 12px}
+  .prq td{padding:3px 0}.rli{padding:5px 0}.pgrid.pcards>#nSide{gap:12px}
+}
+@media (min-width:1101px) and (max-height:820px){
+  .cnd{padding:5px 10px;font-size:11.5px;line-height:1.35;gap:8px;border-radius:8px}.cnd .cic{width:18px;height:18px}.cnd .cic .i{width:11px;height:11px}.prq td{padding:2px 0}.apoio .ach{font-size:13.5px}.acb.rl{display:grid!important;grid-template-columns:1fr 1fr;column-gap:12px}.rli{font-size:12px;gap:6px;align-items:flex-start;padding:2px 0!important}.pgrid.pcards .apoio .ach{padding:8px 16px 0}.pgrid.pcards .apoio .acb{gap:4px;padding:6px 16px 8px}.pgrid.pcards .alink{font-size:12px}
+  .pgrid.p1>#nMain{gap:10px}.pgrid.p1 .hcal .dc{padding:5px}.pgrid.p1 #nCamp{--camp-img:78px}.campinfo .hint{display:none}
+  .pgrid.p1 .legend{display:none}
+  .pgrid.p1 .hcal .hs{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}.pgrid.p1 .hcal .hs button{font-size:10px;padding:3px 0}
+  .pgrid.p1 .card>.ch{padding-top:8px;padding-bottom:8px}.ncard{padding:8px 14px 10px}.npt{margin-bottom:4px;min-height:24px}
+  .pgrid.p1 .hcal{gap:5px}.apoio .acb{padding:6px 16px 10px;gap:6px}.apoio .ach{padding-top:10px}.rli{padding:3px 0}.pgrid.pcards>#nSide{gap:10px}
+}
 /* Novo pedido em ecrãs largos: terceira coluna com os preços, fixa */
 .pprecos{display:none}
 @media (min-width:1400px){
   .view:has(#nPrecos){max-width:2200px}
-  .pgrid:has(>#nPrecos){grid-template-columns:minmax(520px,1.2fr) minmax(380px,1fr) minmax(290px,340px)}
+  .pgrid:has(>#nPrecos){grid-template-columns:minmax(520px,1.3fr) minmax(360px,1fr) minmax(330px,400px)}
   .pprecos{display:flex;flex-direction:column;gap:14px;position:sticky;top:88px;align-self:start;max-height:calc(100vh - 150px);overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
   .pprecos::-webkit-scrollbar{display:none}
   #nSide .cprecos{display:none}
 }
 .nhead{position:sticky;top:56px;z-index:15;background:var(--bg);margin:-22px -28px 0;padding:12px 28px 10px}
+/* card com o dia e o horário escolhidos: fica fixo por baixo do título enquanto se preenche o pedido */
+#nMain>.selbar{position:sticky;top:0;z-index:14;box-shadow:0 -12px 0 var(--bg),0 4px 10px -6px rgba(15,30,60,.18)}
+@media (max-width:860px){#nMain>.selbar{position:static;box-shadow:none}}
 .nhead .head{margin-bottom:0!important;align-items:center}
 .nhead .head{margin-bottom:12px}
 
@@ -459,7 +711,87 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 .top .userchip .av{background:var(--teal-2)}
 .top .ibtn{color:#cfd8e6}.top .ibtn:hover{background:var(--navy-2);color:#fff}
 .tcfg.on{background:var(--teal);color:#fff}
-@media (max-width:1100px){.tbrand{display:none}.top .btn#btnNotas{padding:6px 8px}}
+.top .btn#btnNotas{position:relative;width:38px;height:38px;padding:0;justify-content:center;border-radius:50%}.top .btn#btnNotas .i{width:20px;height:20px;margin:0}.top .btn#btnNotas .cnt{position:absolute;top:-3px;right:-5px;padding:0 5px;line-height:16px;font-size:10.5px}
+@media (max-width:1100px){.tbrand{display:none}}
+/* ---------- Tema ATEND.connect (a aplicação abre dentro da plataforma) ---------- */
+:root{--navy:#142952;--navy-2:#1d3a6b;--navy-3:#2a4f86;--teal:#142952;--teal-2:#1f3d72;--teal-soft:#e9eef6;--teal-line:#c5d1e4;
+  --bg:#edf0f4;--surface-2:#f6f7f9;--line:#dde3eb;--line-2:#eceff3;--text:#141d2e;--muted:#6c7993;--faint:#8b95a8;
+  --accent:#b3197f;--accent-soft:#f8e8f2;--badge:#f20d0d}
+h1.h{color:var(--accent)}
+.card>.ch{color:var(--text)}
+.top{background:repeating-linear-gradient(120deg,rgba(255,255,255,.035) 0 1.5px,transparent 1.5px 13px),linear-gradient(100deg,#15233f 0%,#173c6f 55%,#255e9c 100%);border-bottom:2px solid var(--accent);box-shadow:0 2px 8px rgba(20,41,82,.18)}
+.tbrand{background:transparent}
+.tbrand::after{display:none}
+.tbrand::before{opacity:.12}
+.tabs button{color:#d6deea}
+.tabs button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.tabs button.on{color:#fff;background:rgba(255,255,255,.12);border-bottom-color:var(--accent)}
+.tabs button.on svg.i{color:#fff}
+.top .btn.ghost:hover,.top .ibtn:hover{background:rgba(255,255,255,.1)}
+.top .userchip .av{background:#fff;color:var(--navy)}
+.top .userchip .nm small{color:#b9c8dc}
+.tcfg.on{background:rgba(255,255,255,.16);color:#fff}
+.cnt,.tabs button .n{background:var(--badge)}
+.btn.pri{background:var(--navy);border-color:var(--navy)}
+.btn.pri:hover{background:var(--teal-2);border-color:var(--teal-2)}
+.btn:hover{border-color:var(--teal-line)}
+a{color:#1d497f}
+/* marca no cabeçalho (como a plataforma) */
+.top .tbrand{gap:12px;padding:0 26px 0 30px;background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16)) right center/1px 30px no-repeat;font-size:19px;font-weight:700;letter-spacing:0}
+.tbrand::before{display:none}
+.tbrand::after{display:block;content:"";position:absolute;left:0;top:0;bottom:0;width:46px;right:auto;background:linear-gradient(118deg,rgba(209,42,147,.85) 0%,rgba(179,25,127,.45) 22%,rgba(179,25,127,.12) 40%,transparent 52%);opacity:1}
+.tlogo{width:36px;height:36px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tlogo .lt{stroke:#fff;stroke-width:2.3}
+.tlogo .la{stroke:#d12a93;stroke-width:2.6}
+.tnome{white-space:nowrap}
+/* menu do utilizador */
+.top .userchip{position:relative}
+.top .userchip .chev{width:14px;height:14px;color:#b9c8dc;margin-left:2px}
+.umenu{position:fixed;z-index:95;min-width:250px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 40px rgba(10,20,40,.22);padding:6px;color:var(--text);animation:fi .12s}
+.umenu .uh{display:flex;align-items:center;gap:10px;padding:10px 10px 12px;border-bottom:1px solid var(--line-2);margin-bottom:6px}
+.umenu .uh .av{width:36px;height:36px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.umenu .uh b{display:block;font-size:13.5px}.umenu .uh small{color:var(--muted);font-size:12px}
+.umenu .ul{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px;font-weight:700}
+.umenu .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:3px;margin:0 6px 8px}
+.umenu .seg button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;border-radius:6px;padding:6px 8px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.umenu .seg button.on{background:var(--surface);color:var(--text);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.umenu .seg svg.i{width:15px;height:15px}
+.umenu .ui{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 10px;border-radius:6px;cursor:pointer;font-size:13px;text-align:left;color:var(--text)}
+.umenu .ui:hover{background:var(--grey-soft)}
+.umenu .ui.dan{color:var(--err)}.umenu .ui.dan:hover{background:var(--err-soft)}
+.umenu hr{border:0;border-top:1px solid var(--line-2);margin:6px 0}
+/* tema escuro */
+html[data-tema="escuro"]{color-scheme:dark;
+  --navy:#cfdcef;--navy-2:#24385a;--navy-3:#2d4570;--teal:#4d82cc;--teal-2:#6094da;--teal-soft:#1c2f4d;--teal-line:#36507a;
+  --bg:#0e1626;--surface:#162236;--surface-2:#1b2a41;--line:#2a3b56;--line-2:#22324b;--text:#e3e9f2;--muted:#9aa9c0;--faint:#74849d;
+  --ok:#5cc489;--ok-soft:#173527;--warn:#f0a947;--warn-soft:#3a2a12;--amber:#e3c65a;--amber-soft:#363016;--err:#f08077;--err-soft:#3d1c1c;
+  --violet:#ab9de8;--violet-soft:#2a2645;--grey-soft:#24324a;--accent:#ec6dbd;--accent-soft:#3a1d32;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 2px 10px rgba(0,0,0,.25)}
+html[data-tema="escuro"] .btn.pri,html[data-tema="escuro"] .btn.navy,html[data-tema="escuro"] .chipb.on,html[data-tema="escuro"] .toast{background:#2f5fa3;border-color:#2f5fa3;color:#fff}
+html[data-tema="escuro"] .btn.pri:hover,html[data-tema="escuro"] .btn.navy:hover{background:#3a6fba}
+html[data-tema="escuro"] .umenu .uh .av{background:#2f5fa3}
+html[data-tema="escuro"] .rtb:hover,html[data-tema="escuro"] .rtsel,html[data-tema="escuro"] .rtedit,html[data-tema="escuro"] .hcal .hs button.cur{background:var(--surface)}
+html[data-tema="escuro"] a{color:#8db8ef}
+html[data-tema="escuro"] .ov{background:rgba(0,0,0,.6)}
+html[data-tema="escuro"]{--ink:#d5deea}
+html[data-tema="escuro"] .top .userchip .av{color:#142952}
+html[data-tema="escuro"] .tag.aud,html[data-tema="escuro"] .cal .ev,html[data-tema="escuro"] .b-ag{background:#1f3352;color:#a9c8f0}
+html[data-tema="escuro"] .tag.reu,html[data-tema="escuro"] .cal .ev.reu,html[data-tema="escuro"] .b-tol{background:#3a2238;color:#e6b0da}
+html[data-tema="escuro"] .tag.on,html[data-tema="escuro"] .b-livre{background:#173527;color:#86d6a6}
+html[data-tema="escuro"] table.t tr.cl:hover td,html[data-tema="escuro"] .list .it:hover,html[data-tema="escuro"] .cal .d.clk:hover{background:#1f2e47}
+html[data-tema="escuro"] .alr{background:#2d2414;border-color:#5a4520}
+html[data-tema="escuro"] .agbar i,html[data-tema="escuro"] .agbar1{background:#2a3b56}
+html[data-tema="escuro"] .cal .slt i{background:#24503a}html[data-tema="escuro"] .cal .slt i.x{background:#2a3b56}html[data-tema="escuro"] .cal .slt i.o{background:#5b8fd6}
+html[data-tema="escuro"] .hcal .hs button{background:#173527;border-color:#2f6b49;color:#8ee0b0}
+html[data-tema="escuro"] .hcal .hs button:disabled{background:#1b2638;border-color:#22324b;color:#55657e}
+html[data-tema="escuro"] .hcal .hs button.exc{background:#3a2a12;border-color:#8a6a2a;color:#f0c27a}
+html[data-tema="escuro"] .hcal .tolb:hover{background:#3a2238;color:#e6b0da}
+html[data-tema="escuro"] .cnd.warn{background:#3a2a12;color:#f1d7a6}html[data-tema="escuro"] .cnd.warn b{color:#ffe2ad}
+html[data-tema="escuro"] .cnd.info{background:#1c2f4d;color:#c4d6ee}html[data-tema="escuro"] .cnd.info b{color:#dde8f7}
+html[data-tema="escuro"] .cnd.neu .cic{background:#5d6b80}
+html[data-tema="escuro"] .camplist .cd.next{background:#3a2a12;border-color:#8a6a2a}
+html[data-tema="escuro"] .agres .ag b{color:#7fb0ef}
+a.btn{text-decoration:none}
 @media (max-width:860px){.top{flex-wrap:wrap;height:auto;padding:6px 12px;row-gap:0}.tabs{order:10;width:100%;height:44px;flex:0 0 100%}.split{grid-template-columns:1fr!important}.userchip .nm{display:none}.userchip{padding:3px}.top .sp{display:none}.top>.syncchip{margin-left:auto}}
 @media (max-width:1100px){.pcol.fix{position:static!important;max-height:none!important;overflow:visible}}
 @media (max-width:860px){.nhead,.view>.head,.view>.phead,.view>.fixo{position:static;margin:0 0 16px;padding:0}}
@@ -510,6 +842,11 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 .email-variable{margin:12px 0 6px}
 .email-editor>iframe{margin-bottom:12px}
 @media(max-width:900px){.settings-grid{grid-template-columns:1fr}.settings-tabs .btn{flex:1;min-width:130px}}
+/* todas as páginas (ecrã de computador): a mesma margem lateral do Novo pedido — proporcional ao ecrã, entre 28 e 96 px */
+@media (min-width:1101px){
+  .view{--px:clamp(28px,3.5vw,96px);max-width:none!important;padding-left:var(--px)!important;padding-right:var(--px)!important}
+  .nhead,.view>.head,.view>.phead,.view>.fixo{margin-left:calc(-1 * var(--px));margin-right:calc(-1 * var(--px));padding-left:var(--px);padding-right:var(--px)}
+}
 </style>
 </head>
 <body>
@@ -517,20 +854,21 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
 <div class="app">
   <div class="main">
     <header class="top">
-      <div class="tbrand" id="tBrand" title="">Remoções a Pedido</div>
+      <div class="tbrand" id="tBrand" title=""><svg class="tlogo" viewBox="0 0 40 40" aria-hidden="true"><path class="lt" d="M5 10h17v13H5zM22 15h6l5 5v3H22"/><circle class="lt" cx="10.5" cy="25.5" r="2.6"/><circle class="lt" cx="27.5" cy="25.5" r="2.6"/><path class="la" d="M6 32c8 5 20 5 28 0"/></svg><span class="tnome">Remoções a Pedido</span></div>
       <nav class="tabs" id="nav"></nav>
       <div class="sp"></div>
       <button class="syncchip" id="syncChip"></button>
-      <button class="btn ghost" id="btnNotas" title="Notas e alertas da equipa"><svg class="i"><use href="#i-note"/></svg>Notas/Alertas <span class="cnt hide" id="notasDot"></span></button>
-      <div class="userchip" id="userChip" title="Mudar de utilizador"></div>
+      <button class="btn ghost" id="btnNotas" title="Notificações / Alertas" aria-label="Notificações / Alertas"><svg class="i"><use href="#i-bell"/></svg><span class="cnt hide" id="notasDot"></span></button>
       <button class="ibtn tcfg" id="btnCfg" title="Dados e configuração"><svg class="i"><use href="#i-gear"/></svg></button>
+      <div class="userchip" id="userChip" title="Mudar de utilizador"></div>
     </header>
+    <div class="maintbar" id="maintBar" hidden></div>
     <main class="view" id="view"></main>
   </div>
 </div>
 
 <div class="drawer" id="notasDrawer" aria-hidden="true">
-  <div class="mh"><svg class="i"><use href="#i-note"/></svg>&nbsp; Notas / Alertas<span class="sp"></span><button class="ibtn" id="notasClose" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="mh"><svg class="i"><use href="#i-bell"/></svg>&nbsp; Notificações / Alertas<span class="sp"></span><button class="ibtn" id="notasClose" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dbody" id="alList"></div>
   <div class="ft" style="display:flex;justify-content:flex-end"><button class="btn pri" id="alNovo"><svg class="i"><use href="#i-plus"/></svg>Novo alerta</button></div>
 </div>
@@ -565,6 +903,7 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
   <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v6h6M7 13h10M7 17h6"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></symbol>
@@ -575,6 +914,10 @@ code.p{font-size:11.5px;background:var(--surface-2);border:1px solid var(--line-
   <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/></symbol>
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M1 4h14v12H1zM15 9h4l4 4v3h-8"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-chevd" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-euro" viewBox="0 0 24 24"><path d="M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10"/></symbol>
@@ -5017,8 +5360,9 @@ g.MDBReader=__req("src/index").default;g.MDBBuffer=Buffer;
 })();
 </script>
 <script>
-/* logótipo da CMF para a folha de serviço */
-const LOGO_JPG = {w:560,h:187,b64:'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'};
+/* logótipo Funchal Ambiente partilhado pelas exportações PDF */
+const LOGO_JPG = window.CIGMA_PDF_LOGO;
+const LOGO_RP = window.CIGMA_PDF_LOGO_RP || null; /* logótipo «CMF Remoções a Pedido» (negativo) para a faixa da folha de serviço */
 </script>
 <script>
 "use strict";
@@ -5035,7 +5379,8 @@ const ESTADOS = ['Em agendamento', 'Reservado', 'Agendado', 'Realizado', 'Não r
 const BADGE = {'Livre': 'b-livre', 'Em agendamento': 'b-ema', 'Reservado': 'b-res', 'Agendado': 'b-ag', 'Realizado': 'b-rea', 'Não realizado': 'b-nr', 'Cancelado': 'b-can', 'Tolerância': 'b-tol'};
 const TIPOS_CANCEL = ['Cancelado pelo Munícipe', 'Cancelado pelo Departamento', 'Outro'];
 const PAGE = 12;
-const RESERVA_MIN = 60;        /* validade de uma reserva («Reservar horário») */
+/* validade de uma reserva («Reservar horário»): até às 22h00 do dia em que é feita */
+const RESERVA_ATE = 22;
 const HOLD_MIN = 6;            /* horário bloqueado enquanto se preenche o formulário (renovado a cada minuto enquanto o formulário está aberto) */
 const HORA_FOLHA = 15;         /* a partir desta hora a folha do dia útil seguinte pode já ter sido impressa */
 
@@ -5062,6 +5407,11 @@ Não marcar na agenda os pedidos de:
 
 const DEFAULT_CONFIG = {
   apiAuto: true,
+  /* envio de SMS (em todas as situações): desativado até os administradores o ativarem em Dados e configuração › Integrações */
+  smsAtivo: false,
+  residuosRever: [],
+  canais: ['Telefone', 'Presencial', 'Email', 'Funchal Alerta'],
+  residuos: ['Sofá', 'Sofá-cama', 'Cadeirão / poltrona', 'Cadeira', 'Mesa', 'Mesa de cabeceira', 'Colchão de casal', 'Colchão de solteiro', 'Estrado / base de cama', 'Cama (estrutura)', 'Berço', 'Roupeiro', 'Cómoda', 'Armário', 'Estante', 'Móvel de TV', 'Secretária', 'Frigorífico', 'Arca congeladora', 'Máquina de lavar roupa', 'Máquina de lavar loiça', 'Máquina de secar roupa', 'Fogão', 'Forno', 'Micro-ondas', 'Esquentador', 'Termoacumulador', 'Televisor', 'Computador / monitor', 'Ar condicionado', 'Bicicleta', 'Carrinho de bebé', 'Tapete', 'Porta', 'Madeiras / paletes (máx. 1,1 m³)'],
   agendaDesde: '2026-01-01',
   agendaAte: '2026-12-31',
   limiteDia: 5,
@@ -5248,11 +5598,28 @@ function estadoDe(r) {
   if (serv === 'Não') return 'Não realizado';
   return 'Agendado';
 }
+/* número do pedido (identificador, ano/sequência) e código Funchal Alerta (opcional).
+   «codigo» continua a indicar o tipo de marcação (A agendar, Reserva, TOLERÂNCIA); num pedido é o código FA ou, sem ele, o número. */
+function numeroPedido(r) { return r && r.numero ? String(r.numero) : ''; }
+function codigoFA(r) {
+  if (!r) return '';
+  if (r.codigoFA !== undefined && r.codigoFA !== null) return String(r.codigoFA);
+  const c = String(r.codigo || '').trim();
+  return !c || ['A agendar', 'Reserva', 'Pedido', '0'].includes(c) || norm(c) === 'tolerancia' || /^\d{4}\/\d{4,}$/.test(c) ? '' : c;
+}
+function refPedido(r) { return numeroPedido(r) || codigoFA(r); }
+/* o que se mostra na coluna do número: vazio nas reservas, TOLERÂNCIA nas tolerâncias */
+function refVisivel(r) {
+  const c = String(r?.codigo || '');
+  if (c === 'A agendar' || c === 'Reserva') return '';
+  return estadoDe(r) === 'Tolerância' ? c : refPedido(r) || c;
+}
+function faHint(r) { const fa = codigoFA(r); return fa && numeroPedido(r) ? `<div class="hint" style="margin:0" title="Código Funchal Alerta">${esc(fa)}</div>` : ''; }
 const t0 = r => r._t0 || 0;
 function expiraEm(r) {
   const cod = r.codigo;
   if (cod === 'A agendar') return r.ate || (r._t0 || r._m || 0) + HOLD_MIN * 60e3;
-  if (cod === 'Reserva') { const d = toDate(r.dataRegisto); return (d ? d.getTime() : (r._m || 0)) + RESERVA_MIN * 60e3; }
+  if (cod === 'Reserva') { if (r.ate) return r.ate; const d = toDate(r.dataRegisto) || new Date(r._m || 0); const f = new Date(d); f.setHours(RESERVA_ATE, 0, 0, 0); return f.getTime(); }
   return Infinity;
 }
 const expirado = r => expiraEm(r) < Date.now();
@@ -5375,7 +5742,27 @@ const NAV = [
 ];
 const UI = {view: window.CIGMA_PAGE.view, params: window.CIGMA_PAGE.params || {}};
 
+/* aviso aos administradores: alterações à base de dados por aplicar no servidor (php artisan migrate) */
+const MIGRACOES_NOMES = {add_reception_channel: 'Canal de receção do pedido', add_work_order_number: 'N.º da Ordem de Trabalho (Agenda)', add_request_number: 'Nº do pedido'};
+function migracaoNome(m) { const k = Object.keys(MIGRACOES_NOMES).find(x => m.includes(x)); return k ? MIGRACOES_NOMES[k] : m.replace(/^\d{4}_\d{2}_\d{2}_\d{6}_/, '').replace(/_/g, ' '); }
+function renderMaint() {
+  const box = $('#maintBar'); if (!box) return;
+  const pend = (Session.user && Session.user.isAdministrator && window.CIGMA_MAINT && window.CIGMA_MAINT.migracoesPendentes) || [];
+  let fechado = ''; try { fechado = sessionStorage.getItem('remocoes.maint') || ''; } catch (e) { /* sem armazenamento */ }
+  /* só na página das configurações */
+  if (!pend.length || UI.view !== 'dados' || fechado === pend.join('|')) { box.hidden = true; box.innerHTML = ''; return; }
+  const cmd = 'docker exec int_remocao_pedido php artisan migrate --force', cmd2 = 'docker exec int_remocao_pedido php artisan optimize:clear';
+  box.hidden = false;
+  box.innerHTML = `<div class="al warn" role="alert">${ic('alert')}<div><b>Há ${pend.length} alteraç${pend.length > 1 ? 'ões' : 'ão'} à base de dados por aplicar no servidor.</b> Enquanto não ${pend.length > 1 ? 'forem aplicadas' : 'for aplicada'}, estes dados não são gravados:
+    <ul>${pend.map(m => `<li>${esc(migracaoNome(m))}</li>`).join('')}</ul>
+    <div style="margin-top:6px">Peça à DSI para correr no servidor:</div><code>${cmd}</code><code>${cmd2}</code>
+    <div class="hint" style="margin:6px 0 0">Este aviso só aparece aos administradores, nas configurações, e desaparece depois de as alterações serem aplicadas.</div></div>
+    <button class="btn sm" data-mcopy title="Copiar os comandos">${ic('copy')}Copiar comandos</button><button class="ibtn" data-mx title="Esconder até ao fim da sessão" aria-label="Esconder">${ic('x')}</button></div>`;
+  $('[data-mcopy]', box).onclick = async () => { try { await navigator.clipboard.writeText(cmd + '\n' + cmd2); toast('Comandos copiados.'); } catch (e) { toast('Não foi possível copiar. Selecione o texto dos comandos.', 'warn'); } };
+  $('[data-mx]', box).onclick = () => { try { sessionStorage.setItem('remocoes.maint', pend.join('|')); } catch (e) { /* sem armazenamento */ } renderMaint(); };
+}
 function renderNav() {
+  renderMaint();
   const cur = UI.view === 'reg' ? (UI.prev && UI.prev.view) || 'agenda' : UI.view;
   $('#nav').innerHTML = NAV.filter(n => !n.g && !n.spacer && n.id !== 'dados').map(n => {
     const c = n.count ? n.count() : 0;
@@ -5411,10 +5798,12 @@ async function go(view, params = {}) {
   window.location.assign(pageUrl(view, params));
 }
 function pageUrl(view, params = {}) {
+  if (window.CIGMA_STATIC) return window.CigmaStandalone.pageUrl(view, params);
   const path = view === 'reg' ? window.CIGMA_ROUTES.reg.replace('__KEY__', encodeURIComponent(params.id)) : window.CIGMA_ROUTES[view];
   if (!path) throw new Error('Página desconhecida.');
-  const url = new URL(path, location.origin);
-  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes'] : view === 'pedidos' ? ['q', 'estado', 'notificacao', 'canal', 'desde', 'ate', 'page'] : view === 'dados' ? ['secao', 'modelo'] : [];
+  const url = new URL(path, location.href);
+  const allowed = view === 'novo' ? ['dia', 'horario', 'mes'] : view === 'agenda' ? ['modo', 'data', 'mes', 'q', 'estado', 'periodo', 'page'] : view === 'estatisticas' ? ['ano', 'mes', 'base'] : view === 'pedidos' ? ['q', 'estado', 'notificacao', 'canal', 'desde', 'ate', 'page'] : view === 'dados' ? ['secao', 'modelo'] : [];
+  /* campanhas: sem parâmetros */
   for (const key of allowed) if (params[key] !== undefined && params[key] !== null && params[key] !== '') url.searchParams.set(key, params[key]);
   if (view === 'reg') url.searchParams.set('voltar', UI.view === 'reg' ? window.CIGMA_PAGE.returnUrl : location.pathname + location.search);
   return url.pathname + url.search;
@@ -5423,7 +5812,7 @@ function syncPageUrl() {
   let params = {};
   if (UI.view === 'agenda') params = {modo: AG.modo, ...(AG.modo === 'mes' ? {mes: `${AG.y}-${pad(AG.m + 1)}`} : {data: AG.data}), ...(AG.modo === 'lista' ? {q: CQ.q, estado: CQ.estado, periodo: CQ.periodo, page: CQ.page} : {})};
   if (UI.view === 'dados') params = {secao: window.CIGMA_PAGE.params.secao || 'base-dados', ...(window.CIGMA_PAGE.params.secao === 'modelos' ? {modelo: window.CIGMA_PAGE.params.modelo || 'email'} : {})};
-  if (UI.view === 'estatisticas') params = {ano: ST.ano, mes: ST.mes};
+  if (UI.view === 'estatisticas') params = {ano: ST.ano, mes: ST.mes, base: ST.base === 'registo' ? 'registo' : ''};
   if (UI.view === 'novo') params = {mes: N.mes};
   if (UI.view !== 'reg') history.replaceState(null, '', pageUrl(UI.view, params));
 }
@@ -5434,6 +5823,21 @@ function render() {
   ajustarCabecalho();
 }
 /* cabeçalho de cada página fixo por baixo da barra de topo; os painéis fixos ficam logo abaixo */
+/* centra a pesquisa da Agenda na linha da frase por baixo do título */
+function alinharPesquisaAgenda() {
+  if ($('.head.aghead')) return; /* cabeçalho da Agenda em linhas: título, pesquisa + Novo pedido, separadores */
+  const head = $('.head'), cell = $('.agtop .agcell'), sub = $('.head .sub'), box = $('.head .agsrch'); if (!head || !cell || !sub || !box) return;
+  const h = head.getBoundingClientRect(), c = cell.getBoundingClientRect(), s = sub.getBoundingClientRect();
+  /* Dia e Mês: termina onde termina o card da agenda; Lista (largura total): termina antes dos botões */
+  const botoes = $('.head > .row'), limite = $('.agtop.full') && botoes ? botoes.getBoundingClientRect().left - 16 : c.right;
+  box.style.setProperty('--agsr', Math.round(h.right - limite) + 'px');
+  /* até 560px, sem tocar na frase por baixo do título */
+  box.style.setProperty('--agsw', Math.max(260, Math.min(560, Math.round(limite - s.right - 32))) + 'px');
+  if (!alinharPesquisaAgenda.ro && window.ResizeObserver) { alinharPesquisaAgenda.ro = new ResizeObserver(() => requestAnimationFrame(alinharPesquisaAgenda)); }
+  if (alinharPesquisaAgenda.ro && alinharPesquisaAgenda.obs !== cell) { alinharPesquisaAgenda.ro.disconnect(); alinharPesquisaAgenda.ro.observe(cell); alinharPesquisaAgenda.ro.observe(head); alinharPesquisaAgenda.obs = cell; }
+  box.style.setProperty('--agsy', Math.round(s.top + s.height / 2 - h.top - box.offsetHeight / 2) + 'px');
+}
+window.addEventListener('resize', () => { if (UI.view === 'agenda') alinharPesquisaAgenda(); });
 function ajustarCabecalho() {
   const v = $('#view'); const c = v && v.querySelector(':scope > .head, :scope > .phead, :scope > .fixo, :scope > .nhead');
   const alt = $('.top').offsetHeight + (c && getComputedStyle(c).position === 'sticky' ? c.offsetHeight : 0);
@@ -5445,7 +5849,7 @@ function nomeCurto(n) { const p = String(n || '').trim().split(/\s+/).filter(Boo
 function renderUserChip() {
   const u = Session.user;
   $('#userChip').innerHTML = u
-    ? `<div class="av">${esc((nomeCurto(u.nome) || u.utilizador || '?').split(/\s+/).map(s => s[0]).slice(0, 2).join('').toUpperCase())}</div><div class="nm">${esc(nomeCurto(u.nome) || u.utilizador)}<small>${esc(u.utilizador)}</small></div>`
+    ? `<div class="av">${esc((nomeCurto(u.nome) || u.utilizador || '?').split(/\s+/).map(s => s[0]).slice(0, 2).join('').toUpperCase())}</div><div class="nm">${esc(nomeCurto(u.nome) || u.utilizador)}<small>${esc(u.utilizador)}</small></div><svg class="i chev"><use href="#i-chevd"/></svg>`
     : `<div class="av">${ic('user')}</div><div class="nm">Identificar-se</div>`;
 }
 /* ---------- Notas/Alertas da equipa ---------- */
@@ -5520,17 +5924,18 @@ function linhaAgenda(s, h, {obj = true} = {}) {
   const dup = duplicados(s, h);
   if (!o) return `<tr class="vazio"><td class="h">${h}</td><td colspan="${obj ? 4 : 3}">${e === 'Livre' ? 'Livre' : '—'}</td><td></td></tr>`;
   const exp = (o.codigo === 'Reserva' || o.codigo === 'A agendar') ? ` <span class="hint" style="display:inline" data-exp="${expiraEm(o)}"></span>` : '';
-  return `<tr class="cl" data-reg="${o.id}"><td class="h">${h}</td><td class="num"><b>${esc(o.codigo === 'A agendar' || o.codigo === 'Reserva' ? '' : o.codigo)}</b></td><td class="wrap" title="${esc(o.nome)}">${esc(o.nome || (o.codigo === 'A agendar' ? 'Em agendamento por ' + utilizadorNome(o.utilizador) : o.codigo === 'Reserva' ? 'Reservado por ' + utilizadorNome(o.utilizador) : ''))}</td>
+  return `<tr class="cl" data-reg="${o.id}"><td class="h">${h}</td><td class="num"><b>${esc(refVisivel(o))}</b>${faHint(o)}</td><td class="wrap" title="${esc(o.nome)}">${esc(o.nome || (o.codigo === 'A agendar' ? 'Em agendamento por ' + utilizadorNome(o.utilizador) : o.codigo === 'Reserva' ? (o.reservaNome ? 'Reservado: ' + o.reservaNome + (o.reservaContacto ? ' · ' + o.reservaContacto : '') : 'Reservado por ' + utilizadorNome(o.utilizador)) : ''))}</td>
     <td class="wrap" title="${esc([o.morada, o.freguesia].filter(Boolean).join(' - '))}">${esc([o.morada, o.freguesia].filter(Boolean).join(' - '))}</td>${obj ? `<td class="wrap mut" title="${esc(o.objetos)}">${esc(o.objetos)}</td>` : ''}<td>${badge(e)}${exp}${dup ? ' <span class="tag off" title="Existe mais do que um registo neste horário">duplicado</span>' : ''}</td></tr>`;
 }
 function tabelaDia(s, obj = true) {
-  return `<div class="tw"><table class="t agt"><thead><tr><th>Horário</th><th>Código</th><th>Nome</th><th>Morada</th>${obj ? '<th>Objetos</th>' : ''}<th>Estado</th></tr></thead><tbody>${HORARIOS.map(h => linhaAgenda(s, h, {obj})).join('')}</tbody></table></div>`;
+  return `<div class="tw"><table class="t agt"><thead><tr><th>Horário</th><th>N.º pedido</th><th>Nome</th><th>Morada</th>${obj ? '<th>Objetos</th>' : ''}<th>Estado</th></tr></thead><tbody>${HORARIOS.map(h => linhaAgenda(s, h, {obj})).join('')}</tbody></table></div>`;
 }
 function bindRegs(root = document) { $$('[data-reg]', root).forEach(el => el.onclick = e => { if (e.target.closest('button')) return; go('reg', {id: el.dataset.reg}); }); }
 function faltam(ms) {
   const s = Math.max(0, Math.round((ms - Date.now()) / 1000));
   if (s <= 0) return 'expirada';
   const m = Math.floor(s / 60);
+  if (m >= 60) { const d = new Date(ms); return `válida até às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
   return m >= 1 ? `expira em ${m} min` : `expira em ${s} s`;
 }
 function tickExp() { $$('[data-exp]').forEach(el => { const ms = +el.dataset.exp; el.textContent = faltam(ms); el.title = 'Até às ' + new Date(ms).toLocaleTimeString('pt-PT'); }); }
@@ -5539,14 +5944,136 @@ function proximosDias(n, de = addDias(hoje(), 1)) { const l = []; let d = de; fo
 /* =====================================================================
    RESERVAS ATIVAS (mostradas por baixo do calendário do novo pedido)
    ===================================================================== */
+/* ===== CAMPANHAS (recolhas esporádicas, ex.: monstros pelas Juntas de Freguesia) =====
+   Guardadas no servidor (/api/app/campaigns) e entregues no arranque (DB.metadata.campanhas). */
+const campanhas = () => (DB.metadata && DB.metadata.campanhas) || [];
+const campanhasAtivas = () => campanhas().filter(c => c.inicio <= hoje() && c.fim >= hoje());
+const CAMP = {sel: '', urls: new Map()};
+function campDia(s) { const d = dOf(s); return `${cap(diaSemana(s)).slice(0, 3)}. ${d.getDate()} ${MESES_C[d.getMonth()]}`; }
+function campGrupos(c) { const g = new Map(); (c.entradas || []).forEach(e => { if (!g.has(e.data)) g.set(e.data, []); g.get(e.data).push(e); }); return [...g.entries()].sort((a, b) => sortPT(a[0], b[0])); }
+async function campImagem(c) {
+  const key = c.id + ':' + c._version;
+  if (!CAMP.urls.has(key)) CAMP.urls.set(key, (async () => { const r = await Api.raw('/app/campaigns/' + encodeURIComponent(c.id) + '/image'); if (!r.ok) throw new Error('Não foi possível abrir o cartaz.'); return URL.createObjectURL(await r.blob()); })());
+  try { return await CAMP.urls.get(key); } catch (error) { CAMP.urls.delete(key); throw error; }
+}
+const campPdf = c => /pdf/i.test(c.imagemTipo || '');
+function cartaoCampanhas() {
+  const ativas = campanhasAtivas();
+  /* sem campanha em curso: o cartão fica visível, compacto, com a opção de criar uma nova */
+  if (!ativas.length) return `<div class="card ncard camp vazio" id="nCamp">
+    <div class="npt">Campanha de recolha<span class="sp"></span><a class="ibtn" href="${esc(pageUrl('campanhas'))}" title="Gerir campanhas">${ic('gear')}</a></div>
+    <div class="npv">Sem campanha em curso.</div>
+    <button type="button" class="btn sm pri" data-campnova style="align-self:flex-start;margin-top:10px">${ic('plus')}Nova campanha</button></div>`;
+  const c = ativas.find(x => x.id === CAMP.sel) || ativas[0]; CAMP.sel = c.id;
+  const grupos = campGrupos(c).filter(([d]) => d >= hoje()), prox = (grupos[0] || [])[0];
+  const tel = t => `<a href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">${esc(t)}</a>`;
+  return `<div class="card ncard camp" id="nCamp">
+    <div class="npt">Campanha de recolha${ativas.length > 1 ? `<span class="camptabs">${ativas.map(x => `<button type="button" class="chipb ${x.id === c.id ? 'on' : ''}" data-camp="${x.id}">${esc(x.nome)}</button>`).join('')}</span>` : ''}
+      <span class="sp"></span><button type="button" class="btn sm" data-campver="${c.id}">Ver cartaz</button><a class="ibtn" href="${esc(pageUrl('campanhas'))}" title="Gerir campanhas">${ic('gear')}</a></div>
+    <div class="campb">
+      <button type="button" class="campimg" data-campver="${c.id}" title="Ver cartaz em grande">${campPdf(c) ? `<span class="camppdf">${ic('pdf')}PDF</span>` : `<img alt="Cartaz: ${esc(c.nome)}" data-campsrc="${c.id}">`}</button>
+      <div class="campinfo"><div class="campnome">${esc(c.nome)}</div><div class="hint" style="margin:0 0 6px">Até ${fmtY(c.fim)}${prox ? ` · próxima: <b>${campDia(prox)}</b>` : ' · sem mais datas'}</div>
+        <div class="camplist">${grupos.map(([d, es]) => `<div class="cd ${d === prox ? 'next' : ''}"><div class="cdt">${campDia(d)}</div><div class="cfs">${es.map(e => `<div class="cf"><span>${esc(e.freguesia)}</span>${e.contacto ? tel(e.contacto) : ''}</div>`).join('')}</div></div>`).join('')}</div></div>
+    </div></div>`;
+}
+function reservasPainel() {
+  const reservas = DB.d.agend.filter(r => r.codigo === 'Reserva' && ativo(r) && (!r.grupo || grupoDe(r)[0] === r)).sort((a, b) => sortPT(a.data + a.horario, b.data + b.horario));
+  return `<div class="card ncard res"><div class="npt">Reservas ativas${reservas.length ? `<span class="tag" style="margin-left:6px">${reservas.length}</span>` : ''}</div>
+    ${reservas.length ? `<div class="npl">${reservas.map(r => `<div class="npr"><div style="min-width:0"><b>${fmtY(r.data)}</b> <span class="muted">${esc(horarioTxt(r))}${r.bdp ? ' · BdP' : ''}</span>
+        ${r.reservaNome ? `<div class="nprp">${esc(r.reservaNome)}${r.reservaContacto ? ` · <a href="tel:${esc(String(r.reservaContacto).replace(/[^\d+]/g, ''))}">${esc(r.reservaContacto)}</a>` : ''}</div>` : ''}
+        <div class="hint" style="margin:0">Reservado por ${esc(utilizadorNome(r.utilizador))} · <span data-exp="${expiraEm(r)}"></span></div></div>
+        <span class="npb"><button class="btn sm pri" data-rcont="${r.id}">Continuar</button><button class="ibtn" data-rdel="${r.id}" title="Eliminar reserva">${ic('trash')}</button></span></div>`).join('')}</div>`
+      : '<div class="npv">Sem reservas ativas</div>'}</div>`;
+}
+function bindCampanhas(root) {
+  $$('[data-campnova]', root).forEach(b => b.onclick = () => editarCampanha(null));
+  $$('[data-camp]', root).forEach(b => b.onclick = () => { CAMP.sel = b.dataset.camp; const el = $('#nCamp', root); if (el) { el.outerHTML = cartaoCampanhas(); bindCampanhas(root); } });
+  $$('[data-campver]', root).forEach(b => b.onclick = () => verCartaz(b.dataset.campver));
+  /* a lista abre na próxima data (depois de o cartão ter o tamanho final) */
+  const proxima = () => $$('.camplist', root).forEach(l => { const n = $('.cd.next', l); if (n && l.clientHeight) l.scrollTop += n.getBoundingClientRect().top - l.getBoundingClientRect().top; });
+  requestAnimationFrame(() => requestAnimationFrame(proxima)); setTimeout(proxima, 250);
+  $$('img[data-campsrc]', root).forEach(async img => { const c = campanhas().find(x => x.id === img.dataset.campsrc); if (!c) return; try { img.src = await campImagem(c); } catch { img.replaceWith(Object.assign(document.createElement('span'), {className: 'camppdf', textContent: 'Cartaz indisponível'})); } });
+}
+async function verCartaz(id) {
+  const c = campanhas().find(x => x.id === id); if (!c) return;
+  let url; try { url = await campImagem(c); } catch (error) { toast(esc(error.message), 'err'); return; }
+  modal({title: `${ic('truck')}&nbsp; ${esc(c.nome)}`, wide: true,
+    body: `<div class="camplb">${campPdf(c) ? `<iframe src="${url}" title="${esc(c.nome)}"></iframe>` : `<img src="${url}" alt="Cartaz: ${esc(c.nome)}">`}</div>`,
+    actions: [{label: 'Abrir noutra janela', icon: 'ext', onClick: () => { window.open(url, '_blank', 'noopener'); }}, {spacer: true}, {label: 'Fechar', cls: 'pri'}]});
+}
+/* aviso no formulário: a freguesia do munícipe tem recolha gratuita numa campanha ativa */
+function campanhaFreguesiaHint() {
+  const box = $('#campFreg'); if (!box) return;
+  const f = norm($('#f_freguesia')?.value || '');
+  const hits = !f || N.tol || N.bdp ? [] : campanhasAtivas().map(c => ({c, es: (c.entradas || []).filter(e => e.data >= hoje() && norm(e.freguesia) === f)})).filter(x => x.es.length);
+  box.hidden = !hits.length;
+  box.innerHTML = hits.map(({c, es}) => `<div class="al info" style="margin:0">${ic('info')}<div><b>${esc(es[0].freguesia)} tem recolha gratuita na ${esc(c.nome)}: ${es.map(e => campDia(e.data)).join(', ')}.</b><span>Para agendar, o munícipe deve contactar a Junta de Freguesia${es[0].contacto ? `: <span style="font-weight:700;white-space:nowrap">${esc(es[0].contacto)}</span>` : ''}. <a href="#" data-campver="${c.id}">Ver cartaz</a></span></div></div>`).join('');
+  $$('[data-campver]', box).forEach(a => a.onclick = e => { e.preventDefault(); verCartaz(a.dataset.campver); });
+}
+/* gestão (Dados e configuração › Campanhas) */
+function cartaoGestaoCampanhas() {
+  const lista = campanhas().slice().sort((a, b) => sortPT(b.inicio, a.inicio));
+  const estado = c => c.fim < hoje() ? '<span class="tag" style="opacity:.6">Terminada</span>' : c.inicio > hoje() ? '<span class="tag">Agendada</span>' : '<span class="tag on">Ativa</span>';
+  return `<div class="card"><div class="ch">${ic('truck')}Campanhas<span class="sp"></span><button class="btn sm pri" id="campNova">${ic('plus')}Nova campanha</button></div>
+    ${lista.length ? `<div class="tw"><table class="t"><thead><tr><th>Campanha</th><th>Visível</th><th>Datas</th><th>Estado</th><th></th></tr></thead><tbody>${lista.map(c => `<tr><td><b>${esc(c.nome)}</b></td><td class="num">${fmtY(c.inicio)} – ${fmtY(c.fim)}</td><td class="mut">${campGrupos(c).length} dia(s) · ${(c.entradas || []).length} freguesia(s)</td><td>${estado(c)}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="ibtn" data-campver="${c.id}" title="Ver cartaz">${ic('ext')}</button><button class="ibtn" data-campedit="${c.id}" title="Editar">${ic('edit')}</button><button class="ibtn" data-campdel="${c.id}" title="Eliminar">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty" style="padding:18px">Sem campanhas. As campanhas aparecem no Novo pedido, por baixo das reservas, durante o período indicado.</div>'}
+    <div class="hint" style="padding:0 16px 14px">Durante o período visível, o cartaz e as datas aparecem no Novo pedido; ao escolher a freguesia do munícipe, o formulário avisa se há recolha gratuita e indica o contacto da Junta.</div></div>`;
+}
+function bindGestaoCampanhas(root) {
+  if (!$('#campNova', root)) return;
+  $('#campNova', root).onclick = () => editarCampanha(null);
+  $$('[data-campedit]', root).forEach(b => b.onclick = () => editarCampanha(campanhas().find(c => c.id === b.dataset.campedit)));
+  $$('[data-campver]', root).forEach(b => b.onclick = () => verCartaz(b.dataset.campver));
+  $$('[data-campdel]', root).forEach(b => b.onclick = async () => {
+    const c = campanhas().find(x => x.id === b.dataset.campdel); if (!c) return;
+    if (!await confirmDlg(`Eliminar a campanha <b>${esc(c.nome)}</b> e o respetivo cartaz?`, {ok: 'Eliminar', danger: true, title: 'Eliminar campanha'})) return;
+    try { DB.metadata.campanhas = (await Api.request('/app/campaigns/' + encodeURIComponent(c.id), {method: 'DELETE'})).data; toast('Campanha eliminada.'); render(); } catch (error) { toast(esc(error.message), 'err', 8000); }
+  });
+}
+function editarCampanha(c) {
+  const fimMes = () => { const d = dOf(hoje()); return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); };
+  const contactos = {}; campanhas().forEach(x => (x.entradas || []).forEach(e => { if (e.contacto) contactos[norm(e.freguesia)] = e.contacto; }));
+  const linha = (e = {}) => `<tr><td><input class="in" type="date" data-cd value="${esc(e.data || '')}"></td>
+    <td><select class="in" data-cf><option value=""></option>${FREGUESIAS.concat(e.freguesia && !FREGUESIAS.includes(e.freguesia) ? [e.freguesia] : []).map(x => `<option ${x === e.freguesia ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
+    <td><input class="in" data-cc value="${esc(e.contacto || '')}" placeholder="291 000 000" inputmode="tel"></td><td><button type="button" class="ibtn" data-crm title="Remover linha">${ic('trash')}</button></td></tr>`;
+  const m = modal({title: c ? 'Editar campanha' : 'Nova campanha', wide: true, body: `
+    <div class="fg"><div class="f full"><label>Nome</label><input class="in" id="cpNome" value="${esc(c?.nome || '')}" placeholder="ex.: Campanha de Recolha de Monstros"></div>
+      <div class="f"><label>Visível no Novo pedido desde</label><input class="in" type="date" id="cpIni" value="${esc(c?.inicio || hoje())}"></div>
+      <div class="f"><label>até</label><input class="in" type="date" id="cpFim" value="${esc(c?.fim || fimMes())}"></div>
+      <div class="f full"><label>Cartaz (imagem ou PDF, até 10 MB)</label><input class="in" type="file" id="cpImg" accept="image/jpeg,image/png,image/webp,application/pdf">
+        <div class="hint" id="cpImgHint">${c ? `Atual: ${esc(c.imagemNome || 'cartaz')}. Escolha outro ficheiro só se quiser substituí-lo.` : 'Obrigatório.'}</div></div></div>
+    <div class="ch" style="padding:14px 0 6px;border:0">Datas, freguesias e contactos das Juntas</div>
+    <div class="tw"><table class="t campedt"><thead><tr><th>Data</th><th>Freguesia</th><th>Contacto da Junta</th><th></th></tr></thead><tbody id="cpRows">${((c?.entradas || []).length ? c.entradas : [{}]).map(linha).join('')}</tbody></table></div>
+    <button type="button" class="btn sm mt8" id="cpAdd">${ic('plus')}Adicionar linha</button>
+    <div class="hint mt8">Uma linha por freguesia. Copie as datas e os contactos do cartaz; o contacto é sugerido a partir de campanhas anteriores.</div>`,
+    actions: [{label: 'Cancelar'}, {label: c ? 'Guardar' : 'Publicar campanha', cls: 'pri', icon: 'save', onClick: async close => {
+      const rows = $$('#cpRows tr', m.ov).map(tr => ({data: $('[data-cd]', tr).value, freguesia: $('[data-cf]', tr).value, contacto: $('[data-cc]', tr).value.trim()})).filter(e => e.data || e.freguesia || e.contacto);
+      const nome = $('#cpNome', m.ov).value.trim(), ini = $('#cpIni', m.ov).value, fim = $('#cpFim', m.ov).value, file = $('#cpImg', m.ov).files[0];
+      if (!nome || !ini || !fim) { toast('Indique o nome e o período da campanha.', 'warn'); return; }
+      if (!c && !file) { toast('Carregue o cartaz da campanha.', 'warn'); return; }
+      if (rows.some(e => !e.data || !e.freguesia)) { toast('Em cada linha indique a data e a freguesia.', 'warn'); return; }
+      const body = new FormData(); body.append('nome', nome); body.append('inicio', ini); body.append('fim', fim); body.append('entradas', JSON.stringify(rows));
+      if (file) body.append('imagem', file, file.name); if (c) body.append('versao', c._version);
+      DB.metadata.campanhas = (await Api.post('/app/campaigns' + (c ? '/' + encodeURIComponent(c.id) : ''), body)).data;
+      close(); toast(c ? 'Campanha atualizada.' : 'Campanha publicada.'); render();
+    }}]});
+  const bindRows = () => {
+    $$('[data-crm]', m.ov).forEach(b => b.onclick = () => { b.closest('tr').remove(); if (!$('#cpRows tr', m.ov)) $('#cpRows', m.ov).insertAdjacentHTML('beforeend', linha()); bindRows(); });
+    $$('[data-cf]', m.ov).forEach(s => s.onchange = () => { const cc = $('[data-cc]', s.closest('tr')); if (!cc.value && contactos[norm(s.value)]) cc.value = contactos[norm(s.value)]; });
+  };
+  $('#cpAdd', m.ov).onclick = () => { const last = $$('#cpRows tr', m.ov).pop(); $('#cpRows', m.ov).insertAdjacentHTML('beforeend', linha({data: last ? $('[data-cd]', last).value : ''})); bindRows(); };
+  $('#cpImg', m.ov).onchange = e => { const f = e.target.files[0]; if (f && f.size > 10 * 1024 * 1024) { toast('O cartaz não pode ter mais de 10 MB.', 'warn'); e.target.value = ''; } };
+  bindRows();
+}
 function cartaoReservas() {
   const reservas = DB.d.agend.filter(r => r.codigo === 'Reserva' && ativo(r) && (!r.grupo || grupoDe(r)[0] === r)).sort((a, b) => sortPT(a.data + a.horario, b.data + b.horario));
-  return `<div class="card"><div class="ch">${ic('clock')}Reservas ativas<span class="tag" style="margin-left:4px">${reservas.length}</span></div>
+  return `<div class="card"><div class="ch" ${reservas.length ? '' : 'style="border-bottom:0" title="Uma reserva guarda um horário até às 22h00 do dia em que é feita."'}>${ic('clock')}Reservas ativas<span class="tag" style="margin-left:4px">${reservas.length}</span>${reservas.length ? '' : '<span class="muted" style="font-weight:400;font-size:12px;margin-left:6px">Sem reservas ativas</span>'}</div>
     ${reservas.length ? `<div class="tw"><table class="t"><thead><tr><th>Dia / horário</th><th>Utilizador</th><th>Validade</th><th></th></tr></thead><tbody>${reservas.map(r => {
       const meu = norm(r.utilizador) === norm(Session.login);
-      return `<tr><td class="num"><b>${fmtY(r.data)}</b> <span class="muted">${esc(horarioTxt(r))}${r.bdp ? ' · Banco de Portugal' : ''}</span></td><td>${esc(utilizadorNome(r.utilizador))}</td><td><span class="hint" style="margin:0" data-exp="${expiraEm(r)}"></span></td>
-        <td style="text-align:right;white-space:nowrap">${meu ? `<button class="btn sm pri" data-rcont="${r.id}">Continuar</button> <button class="ibtn" data-rdel="${r.id}" title="Eliminar reserva">${ic('trash')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
-      : '<div class="cb muted" style="font-size:12.5px;padding:10px 16px">Sem reservas ativas. Uma reserva guarda um horário durante 1 hora, sem dados do munícipe.</div>'}</div>`;
+      return `<tr><td class="num"><b>${fmtY(r.data)}</b> <span class="muted">${esc(horarioTxt(r))}${r.bdp ? ' · Banco de Portugal' : ''}</span></td><td>${r.reservaNome ? `<b style="font-weight:600">${esc(r.reservaNome)}</b>${r.reservaContacto ? ' · ' + esc(r.reservaContacto) : ''}<br><span class="muted">por ${esc(utilizadorNome(r.utilizador))}</span>` : esc(utilizadorNome(r.utilizador))}</td><td><span class="hint" style="margin:0" data-exp="${expiraEm(r)}"></span></td>
+        <td style="text-align:right;white-space:nowrap"><button class="btn sm pri" data-rcont="${r.id}">Continuar</button> <button class="ibtn" data-rdel="${r.id}" title="Eliminar reserva">${ic('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>`
+      : ''}</div>`;
 }
 function bindReservas(root) {
   $$('[data-rdel]', root).forEach(b => b.onclick = async () => { if (await confirmDlg('Tem a certeza que pretende eliminar esta reserva?', {ok: 'Eliminar', danger: true, title: 'Confirmar eliminação'})) { grupoDe(DB.get('agend', b.dataset.rdel)).forEach(x => DB.remove('agend', x.id)); if (!await DB.persist()) return; render(); } });
@@ -5557,11 +6084,11 @@ function bindReservas(root) {
 /* =====================================================================
    NOVO PEDIDO · escolha do dia e horário + formulário
    ===================================================================== */
-const NF = ['nif', 'codigo', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs'];
-const N = {mes: '', dia: null, horario: null, hold: null, extra: [], bdp: false, alterar: false, f: {}, tol: false, tolDia: true, done: null, refresh: null};
+const NF = ['nif', 'canal', 'codigo', 'nome', 'telefone', 'email', 'morada', 'freguesia', 'objetos', 'obs'];
+const N = {mes: '', dia: null, horario: null, hold: null, extra: [], bdp: false, alterar: false, f: {}, tol: false, tolDia: true, done: null, refresh: null, acc: 'cond'};
 function abrirNovo(p) {
   if (p.novo || (!N.mes && !p.hold)) {
-    Object.assign(N, {hold: null, extra: [], bdp: false, alterar: false, f: {}, entityAddressFill: null, tol: false, tolDia: true, done: null, horario: null, excecao: ''});
+    Object.assign(N, {hold: null, extra: [], bdp: false, alterar: false, f: {}, moradaEnt: null, tol: false, tolDia: true, done: null, horario: null, excecao: ''});
     N.dia = p.dia || null;
     const m = p.dia || addDias(hoje(), 1); N.mes = m.slice(0, 7);
     if (N.mes < (DB.d.config.agendaDesde || '').slice(0, 7)) N.mes = DB.d.config.agendaDesde.slice(0, 7);
@@ -5613,7 +6140,7 @@ async function sairNovo(reiniciar) {
 function libertarHoldsDestePosto() {
   const operations = DB.d.agend.filter(record => record.codigo === 'A agendar' && record.sid === SID && record._version).map(record => ({type: 'delete', id: String(record.id), version: record._version}));
   if (!operations.length) return;
-  fetch('/api/agenda/transactions', {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.CIGMA_CSRF}, body: JSON.stringify({request_id: crypto.randomUUID(), session: SID, operations})}).catch(() => {});
+  return Api.request('/agenda/transactions', {method: 'POST', keepalive: true, body: {request_id: crypto.randomUUID(), session: SID, operations}}).catch(() => {});
 }
 function calendarioMes(mes, sel, {excluir, bloco, excl = [], exceto = ''} = {}) {
   const [y, m] = mes.split('-').map(Number); const first = new Date(y, m - 1, 1); const dim = new Date(y, m, 0).getDate();
@@ -5640,7 +6167,7 @@ function slotsHtml(s, {excluir, bloco, excl = []} = {}) {
       return `<button type="button" class="slot ${mine ? 'mine' : ''}" data-h="${h}" ${livre && !mine ? '' : 'disabled'}><b>${h}</b><span>${mine ? 'horário actual' : livre ? 'Livre' : estadoDe(o)}</span></button>`; }).join('')}</div>`;
 }
 /* Calendário de horários: dias úteis do mês (seg–sex) com os 6 horários de cada dia directamente clicáveis */
-function calendarioHorarios(mes, {mine = [], bloco = null, excl = [], exceto = '', atual = null} = {}) {
+function calendarioHorarios(mes, {mine = [], bloco = null, excl = [], exceto = '', atual = null, tolerancia = false} = {}) {
   const [y, m] = mes.split('-').map(Number); const dim = new Date(y, m, 0).getDate(); const h = hoje();
   let cells = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'].map(d => `<div class="dh">${d}</div>`).join('');
   let primeiro = true;
@@ -5667,7 +6194,9 @@ function calendarioHorarios(mes, {mine = [], bloco = null, excl = [], exceto = '
       const normais = Math.max(0, Math.min(livres, lim - oc));
       etiqueta = normais ? `${normais} livre${normais === 1 ? '' : 's'}` : livres ? 'só exceção' : 'completo';
     }
-    cells += `<div class="dc ${aberto ? '' : 'off'} ${s === h ? 'td' : ''}"><div class="dn">${d}<small class="${aberto && /completo|ocupado/.test(etiqueta) ? 'full' : /exceção/.test(etiqueta) ? 'excl' : ''}">${etiqueta}${tol ? ' · TOL' : ''}</small></div>${corpo}</div>`;
+    /* atalho discreto (aparece ao passar o rato) para fechar o dia com tolerância de ponto */
+    const tolBtn = tolerancia && aberto && !tol ? `<button type="button" class="tolb" data-tol="${s}" title="Fechar o dia · aplicar tolerância de ponto" aria-label="Aplicar tolerância de ponto a ${fmtY(s)}">${ic('lock')}</button>` : '';
+    cells += `<div class="dc ${aberto ? '' : 'off'} ${s === h ? 'td' : ''}"><div class="dn">${d}<span class="dr"><small class="${aberto && /completo|ocupado/.test(etiqueta) ? 'full' : /exceção/.test(etiqueta) ? 'excl' : ''}">${tol && etiqueta === 'completo' ? 'tolerância' : etiqueta + (tol ? ' · TOL' : '')}</small>${tolBtn}</span></div>${corpo}</div>`;
   }
   return `<div class="hcal">${cells}</div>`;
 }
@@ -5679,7 +6208,7 @@ VIEWS.novo = function () {
   const st = (n, t) => `<span class="${passo === n ? 'on' : passo > n ? 'done' : ''}"><b>${passo > n ? '✓' : n}</b>${t}</span>`;
   $('#view').innerHTML = `
     <div class="nhead"><h1 class="h">Novo pedido</h1><div class="steps" style="margin:8px 0 0">${st(1, 'Dia e horário')}<span class="ln"></span>${st(2, 'Dados do pedido')}</div></div>
-    <div class="pgrid">
+    <div class="pgrid pcards ${passo === 1 ? 'p1' : ''}">
       <div class="pcol fix" id="nMain"></div>
       <aside class="pside livre" id="nSide"></aside>
       <aside class="pprecos" id="nPrecos"></aside>
@@ -5708,16 +6237,44 @@ async function renderEscolha() {
     ${N.bdp ? `<div class="al info" style="margin-bottom:16px">${ic('info')}<div><b>Banco de Portugal · 08:00 às 12:00</b>Este pedido ocupa os quatro horários da manhã. Só estão disponíveis os dias com todo esse intervalo livre.<div class="mt8"><button class="btn sm" id="nBdpSair">Não é Banco de Portugal</button></div></div></div>` : ''}
     <div class="card"><div class="ch">${ic('cal')}Escolha o dia e o horário<span class="sp"></span>
       <button class="ibtn" id="mPrev" title="Mês anterior">${ic('left')}</button><b style="min-width:130px;text-align:center">${cap(MESES[+N.mes.slice(5) - 1])} ${N.mes.slice(0, 4)}</b><button class="ibtn" id="mNext" title="Mês seguinte">${ic('right')}</button><button class="btn sm ghost" id="mHoje">Hoje</button></div>
-      <div class="cb">${calendarioHorarios(N.mes, {mine: idsMeus(), bloco: N.bdp ? BLOCO_BDP : null, excl: N.bdp ? idsMeus() : [], atual: N.alterar && hold ? {data: hold.data, horarios: idsMeus().map(id => (DB.get('agend', id) || {}).horario)} : null})}
-        <div class="legend"><span><i style="background:#eef8f1;border:1px solid #9fd3b2"></i>livre · clique para escolher</span><span><i style="background:#fdf0dc;border:1px dashed #d9a441"></i>exceção (${limiteDia() + 1}.º horário)</span><span><i style="background:#eceff2"></i>ocupado</span><span><i style="background:var(--teal)"></i>escolhido</span><span><i style="background:#f8f9fb;border:1px solid #dfe4ea"></i>passado, feriado ou fora do período da agenda</span></div></div></div>
-    ${N.alterar ? '' : cartaoReservas()}`;
+      <div class="cb">${calendarioHorarios(N.mes, {tolerancia: !N.alterar && !N.bdp && !hold, mine: idsMeus(), bloco: N.bdp ? BLOCO_BDP : null, excl: N.bdp ? idsMeus() : [], atual: N.alterar && hold ? {data: hold.data, horarios: idsMeus().map(id => (DB.get('agend', id) || {}).horario)} : null})}
+        <div class="legend"><span><i style="background:#eef8f1;border:1px solid #9fd3b2"></i>livre · clique para escolher</span><span><i style="background:#fdf0dc;border:1px dashed #d9a441"></i>exceção (${limiteDia() + 1}.º horário)</span><span class="lg-oc"><i style="background:#eceff2"></i><s>ocupado</s></span><span><i style="background:var(--teal)"></i>escolhido</span><span><i style="background:#f8f9fb;border:1px solid #dfe4ea"></i>passado, feriado ou fora do período da agenda</span></div></div></div>
+    ${N.alterar ? '' : (() => { const camp = cartaoCampanhas(); return `<div class="nrow ${camp ? 'c2' : ''}">${reservasPainel()}${camp}</div>`; })()}`;
   $('#mPrev').onclick = () => { N.mes = navMes(N.mes, -1); renderEscolha(); };
   $('#mNext').onclick = () => { N.mes = navMes(N.mes, 1); renderEscolha(); };
   $('#mHoje').onclick = () => { N.mes = hoje().slice(0, 7); renderEscolha(); };
   if ($('#nAltCancel')) $('#nAltCancel').onclick = () => { if (N.bdp && !N.extra.length) { desativarBdp(); toast('Mantido o horário actual: o pedido deixou de ser tratado como Banco de Portugal.', 'info'); } N.alterar = false; VIEWS.novo(); };
   if ($('#nBdpSair')) $('#nBdpSair').onclick = () => desativarBdp(true);
+  bindCampanhas($('#nMain'));
   $$('#nMain .hcal [data-h]').forEach(b => b.onclick = () => escolherHorario(b.dataset.d, b.dataset.h));
+  $$('#nMain .hcal [data-tol]').forEach(b => b.onclick = () => toleranciaNoCalendario(b.dataset.tol));
   bindReservas($('#nMain'));
+}
+/* fechar um dia inteiro com tolerância de ponto a partir do calendário, sem passar pelo formulário.
+   Só é possível com o dia vazio: havendo registos, o operador tem de os reagendar primeiro (contactando o munícipe). */
+async function toleranciaNoCalendario(dia) {
+  await DB.monthRange(dia.slice(0, 7)); if (UI.view !== 'novo') return;
+  if (toleranciaDia(dia)) { toast(`${fmtY(dia)} já tem tolerância de ponto.`, 'info'); return renderEscolha(); }
+  const registos = HORARIOS.map(h => ocupante(dia, h)).filter(o => o && estadoDe(o) !== 'Tolerância');
+  if (registos.length) {
+    const linha = o => { const e = estadoDe(o), temp = e === 'Em agendamento' || e === 'Reservado';
+      return `<tr ${temp ? '' : `class="cl" data-reg="${o.id}"`}><td class="h">${esc(o.horario)}</td><td>${badge(e)}</td><td class="num"><b>${esc(refVisivel(o))}</b></td>
+        <td class="wrap">${temp ? `${e === 'Reservado' ? 'Reservado' : 'Em agendamento'} por ${esc(utilizadorNome(o.utilizador))}` : esc(o.nome || '')}</td><td>${temp ? '' : esc(o.telefone || '')}</td></tr>`; };
+    modal({title: `${ic('alert')}&nbsp; Não é possível aplicar tolerância`, wide: true,
+      body: `<div class="al warn" style="margin-bottom:14px">${ic('alert')}<div><b>${cap(diaSemana(dia))}, ${fmtY(dia)} tem ${registos.length} registo(s).</b>Reagende primeiro estes pedidos para outro dia, contactando o munícipe. Só depois de o dia ficar sem registos é possível aplicar a tolerância.</div></div>
+        <div class="tw"><table class="t"><thead><tr><th>Horário</th><th>Estado</th><th>N.º</th><th>Requerente</th><th>Contacto</th></tr></thead><tbody>${registos.map(linha).join('')}</tbody></table></div>
+        <div class="hint mt8">Clique num pedido para o abrir e alterar o dia.</div>`,
+      actions: [{label: 'Fechar', cls: 'pri'}],
+      onOpen: (ov, close) => $$('[data-reg]', ov).forEach(el => el.onclick = () => { close(); go('reg', {id: el.dataset.reg}); })});
+    return;
+  }
+  const aviso = avisoFolha(dia);
+  if (!await confirmDlg(`Pretende mesmo <b>fechar ${diaSemana(dia)}, ${fmtY(dia)}</b>, aplicando tolerância de ponto?<br><br>Os ${HORARIOS.length} horários ficam bloqueados e o dia deixa de estar disponível para agendamentos e para a folha de serviço.${aviso ? '<br><br>' + aviso : ''}`, {ok: 'Aplicar tolerância', danger: true, title: 'Fechar o dia'})) return;
+  const livres = HORARIOS.filter(h => !ocupante(dia, h));
+  if (livres.length !== HORARIOS.length) { toast('Entretanto foi registado um pedido neste dia. Verifique novamente.', 'warn'); return renderEscolha(); }
+  livres.forEach(h => { const x = DB.insert('agend', {data: dia, horario: h, codigo: 'TOLERÂNCIA', dataRegisto: nowStr(), utilizador: Session.login, _t0: Date.now()}); addHist(x, `Tolerância registada em ${tsH()} por ${Session.login} (dia inteiro, a partir do calendário)`); });
+  DB.save(); if (!await DB.persist()) { DB.rollbackAgenda(); return renderEscolha(); }
+  toast(`Tolerância de ponto aplicada a ${fmtY(dia)}: dia fechado.`); renderEscolha(); renderNav();
 }
 /* confirma quando o dia já tem o limite de agendamentos (horário reservado a situações excecionais) */
 async function motivoExcecao(dia, n, excl) {
@@ -5754,22 +6311,26 @@ function renderFormulario() {
   const hold = holdAtual(); const f = N.f;
   $('#nMain').innerHTML = `
     <div class="selbar">${ic('cal')}<div><div class="big">${cap(diaSemana(hold.data))}, ${fmtY(hold.data)} · ${esc(N.extra.length ? intervalo(BDP.horarios) : hold.horario)}</div>${N.excecao ? `<div style="margin:2px 0"><span class="tag" style="background:var(--warn-soft);color:var(--warn)">Horário de exceção</span></div>` : ''}<div class="hint" style="margin:0">${N.bdp ? 'Banco de Portugal: os 4 horários da manhã estão bloqueados para si enquanto preenche o pedido.' : 'Horário bloqueado para si enquanto preenche o pedido.'}</div></div><span class="sp"></span>
-      ${N.tol ? '' : `<button class="btn sm" id="nReservar" title="Guarda este horário durante 1 hora, sem dados do munícipe">${ic('clock')}Reservar horário</button>`}<button class="btn sm" id="nAlterar">${ic('repeat')}Alterar dia/horário</button></div>
+      ${N.tol ? '' : `<button class="btn sm" id="nReservar" title="Guarda este horário até às 22h00 de hoje, com o nome e o contacto da pessoa">${ic('clock')}Reservar horário</button>`}<button class="btn sm" id="nAlterar">${ic('repeat')}Alterar dia/horário</button></div>
     <div class="card"><div class="ch">${ic('user')}Dados do pedido<span class="sp"></span><span class="hint" style="margin:0;font-weight:400"><span style="color:var(--err)">*</span> obrigatório</span></div><div class="cb">
       ${N.tol ? `<div class="al info" style="margin-bottom:14px">${ic('info')}<div><b>Tolerância de ponto</b>Regista o código TOLERÂNCIA neste horário: o dia deixa de ser proposto para a folha de serviço. Não são guardados dados de munícipe.
         <label class="chk mt8"><input type="checkbox" id="nTolDia" ${N.tolDia ? 'checked' : ''}>Bloquear também os restantes horários livres deste dia (${HORARIOS.filter(h => !ocupante(hold.data, h)).length} livres)</label>
         <div class="mt8"><button class="btn sm" id="nTolSair">Voltar ao pedido normal</button></div></div></div>` : ''}
       <fieldset id="nFs" ${N.tol ? 'disabled' : ''}><div class="fg">
-        ${campo('nif', 'NIF', `<div class="ig"><input class="in" id="f_nif" value="${esc(f.nif)}" inputmode="numeric" maxlength="9" autocomplete="off"><button class="btn sm" type="button" id="nProcurar" title="Procurar na base de Entidades">${ic('search')}</button></div>
-          <div class="hint" id="nifHint"></div>${N.tol ? '' : `<div class="shortcuts"><button type="button" data-sc="bdp">Banco de Portugal</button><button type="button" data-sc="tol">Tolerância</button></div>`}`, {req: true})}
-        ${campo('codigo', 'Código Funchal Alerta', `<input class="in" id="f_codigo" value="${esc(N.tol ? 'TOLERÂNCIA' : f.codigo)}" placeholder="FNC-0000000-${String(new Date().getFullYear()).slice(2)}" autocomplete="off"><div class="hint" id="codHint">Pode escrever só o número: é formatado como FNC-número-ano.</div>`, {req: true})}
-        ${campo('nome', 'Nome', `<input class="in" id="f_nome" value="${esc(f.nome)}">`, {req: true, cls: 'full'})}
+        <div class="full fg3">${N.tol ? '' : campo('numero', 'N.º do pedido', `<input class="in" id="f_numero" value="Atribuído ao registar" readonly tabindex="-1" style="color:var(--muted);font-weight:600">`)}
+        ${N.tol ? '' : campo('canal', 'Canal', selCanal('f_canal', f.canal), {req: true})}
+        ${campo('codigo', 'Código Funchal Alerta', `<input class="in" id="f_codigo" value="${esc(N.tol ? 'TOLERÂNCIA' : f.codigo)}" placeholder="FNC-0000000-${String(new Date().getFullYear()).slice(2)}" autocomplete="off"><div class="hint" id="codHint">Opcional. Pode escrever só o número: é formatado como FNC-número-ano.</div>`, {req: !!N.tol})}
+        </div>
+        ${campo('nif', 'NIF', `<input class="in" id="f_nif" value="${esc(f.nif)}" inputmode="numeric" maxlength="9" autocomplete="off">
+          <div class="hint" id="nifHint"></div>${N.tol ? '' : `<div class="shortcuts"><button type="button" data-sc="bdp">Banco de Portugal</button></div>`}`, {req: true})}
+        ${campo('nome', 'Nome', `<input class="in" id="f_nome" value="${esc(f.nome)}">`, {req: true})}
         ${campo('telefone', 'Telefone', `<input class="in" id="f_telefone" value="${esc(f.telefone)}" inputmode="tel">`, {req: true})}
-        ${campo('email', 'Email', `<input class="in" id="f_email" value="${esc(f.email)}" type="email">`)}
-        ${campo('morada', 'Morada', `<input class="in" id="f_morada" value="${esc(f.morada)}">`, {req: true})}
-        ${campo('freguesia', 'Freguesia', `<select class="in" id="f_freguesia"><option value=""></option>${FREGUESIAS.map(x => `<option ${f.freguesia === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`, {req: true})}
-        ${campo('objetos', 'Objetos para recolha', `<textarea class="in" id="f_objetos" rows="3">${esc(f.objetos)}</textarea>`, {req: true, cls: 'full'})}
-        ${campo('obs', 'Observações', `<textarea class="in" id="f_obs" rows="2">${esc(f.obs)}</textarea>`, {cls: 'full'})}
+        ${campo('email', 'Email', `<input class="in" id="f_email" value="${esc(f.email)}" type="email"><div class="hint">Necessário para enviar a confirmação por email.</div>`)}
+        ${campo('morada', 'Morada', `<input class="in" id="f_morada" value="${esc(f.morada)}" autocomplete="off"><div class="msug" id="moradaSug" hidden></div>`, {req: true})}
+        ${campo('freguesia', 'Freguesia', `<select class="in" id="f_freguesia"><option value=""></option>${FREGUESIAS.map(x => `<option ${f.freguesia === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><div class="hint" id="fregHint">Só são agendadas recolhas no concelho do Funchal.</div>`, {req: true})}
+        <div class="f full" id="campFreg" hidden></div>
+        ${campo('objetos', 'Objetos para recolha', objPickHtml(f), {req: true, cls: 'full'})}
+        ${campo('obs', 'Outros detalhes do pedido (opcional)', `<textarea class="in" id="f_obs" rows="3" placeholder="Ex.: acesso ao local, pessoa de contacto no local, outras indicações…">${esc(f.obs || '')}</textarea>`, {cls: 'full'})}
       </div></fieldset>
       ${!N.tol && !N.bdp ? `<label class="chk mt16"><input type="checkbox" id="f_conditions_informed" ${f.conditions_informed ? 'checked' : ''} required><span>O munícipe foi devidamente informado de todas as condições do serviço e da sua responsabilidade pelo cumprimento das mesmas. <span style="color:var(--err)">*</span></span></label>` : ''}
       <div class="row mt16"><button class="btn dan" id="nCancelar">${ic('x')}Cancelar</button><span style="flex:1"></span>
@@ -5782,23 +6343,34 @@ function renderFormulario() {
   if ($('#nTolSair')) $('#nTolSair').onclick = () => { N.tol = false; N.f.codigo = ''; renderFormulario(); };
   if ($('#nTolDia')) $('#nTolDia').onchange = e => N.tolDia = e.target.checked;
   $$('[data-sc]').forEach(b => b.onclick = () => atalho(b.dataset.sc));
-  $('#nProcurar').onclick = () => { const n = digits($('#f_nif').value); if (n.length === 9) consultarEntidade(n); else toast('Indique um NIF com 9 dígitos.', 'warn'); };
+  if ($('#f_canal')) { $('#f_canal').onchange = () => { $('#f_canal').classList.remove('bad'); coletar(); mostrarCodigoFA(); }; }
   $$('#nFs .in').forEach(el => el.addEventListener('input', () => { el.classList.remove('bad'); coletar(); }));
   $('#f_nif').addEventListener('input', debounce(() => { nifMudou(); }, 350));
   $('#f_telefone').addEventListener('input', e => { const el = e.target; const atEnd = el.selectionStart === el.value.length; const v = fmtTel(el.value); if (v !== el.value) { el.value = v; if (atEnd) el.setSelectionRange(v.length, v.length); } coletar(); });
   $('#f_codigo').addEventListener('input', e => { const v = e.target.value.toUpperCase(); if (!/^(F|FN|FNC)/.test(v)) { const c = v.replace(/[^0-9-]/g, ''); if (c !== e.target.value) e.target.value = c; } else if (v !== e.target.value) e.target.value = v; coletar(); });
   $('#f_codigo').addEventListener('blur', e => { const v = e.target.value.trim(); if (!v) return; const c = formatarCodigo(v); if (c) { e.target.value = c; coletar(); codigoHint(); } else { $('#codHint').className = 'hint err'; $('#codHint').textContent = 'Código inválido. Use o formato FNC-número-ano ou apenas o número.'; } });
-  nifHintUpd(); codigoHint();
+  $('#f_morada').addEventListener('input', () => { if (!$('#f_morada').value.trim() && $('#f_freguesia').value) { $('#f_freguesia').value = ''; N.fregAuto = null; coletar(); campanhaFreguesiaHint(); const h = $('#fregHint'); if (h) { h.className = 'hint'; h.textContent = 'Só são agendadas recolhas no concelho do Funchal.'; } } moradasSugeridas(); });
+  $('#f_morada').addEventListener('input', debounce(() => freguesiaPelaMorada(), 500));
+  $('#f_freguesia').addEventListener('change', () => { N.fregAuto = null; moradasSugeridas(); freguesiaPelaMorada(); });
+  nifHintUpd(); codigoHint(); campanhaFreguesiaHint(); mostrarCodigoFA(); moradasSugeridas(); freguesiaPelaMorada(); objLigar();
 }
-function coletar() { if (!$('#f_nif')) return; NF.forEach(k => { const el = $('#f_' + k); if (el) N.f[k] = el.value; }); const informed = $('#f_conditions_informed'); if (informed) N.f.conditions_informed = informed.checked; }
+/* canal de receção: lista definida em Dados e configuração; o código Funchal Alerta só aparece com esse canal */
+const CANAL_FA = 'Funchal Alerta';
+function canais() { const l = DB.d.config.canais; return Array.isArray(l) && l.length ? l : DEFAULT_CONFIG.canais; }
+function selCanal(id, v = '') { const l = canais().concat(v && !canais().includes(v) ? [v] : []); return `<select class="in" id="${id}"><option value=""></option>${l.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`; }
+function mostrarCodigoFA() {
+  const el = $('#f_codigo'); if (!el) return; const box = el.closest('.f');
+  const ver = !!N.tol || N.f.canal === CANAL_FA; box.hidden = !ver;
+}
+function coletar() { if (!$('#f_nif')) return; queueMicrotask(campanhaFreguesiaHint); NF.forEach(k => { const el = $('#f_' + k); if (el) N.f[k] = el.value; }); const informed = $('#f_conditions_informed'); if (informed) N.f.conditions_informed = informed.checked; }
 async function nifHintUpd() {
   const h = $('#nifHint'); if (!h) return; const n = digits(N.f.nif);
   if (!n) { h.className = 'hint'; h.textContent = ''; return; }
   if (n.length === 9 && !nifValido(n)) { h.className = 'hint err'; h.textContent = 'Atenção: o dígito de controlo deste NIF não é válido.'; }
   if (n.length !== 9) return;
-  const result = await DB.query({nif: n, per_page: 5, list: 1}); if (digits(N.f.nif) !== n || !h.isConnected) return;
+  const result = await DB.query({nif: n, per_page: 20, list: 1}); if (digits(N.f.nif) !== n || !h.isConnected) return;
   N.previous = result.data.filter(record => record.id !== N.hold); N.previousNif = n;
-  h.className = n.length === 9 && !nifValido(n) ? 'hint err' : 'hint'; h.textContent = (n.length === 9 && !nifValido(n) ? 'Atenção: o dígito de controlo deste NIF não é válido. ' : '') + (result.meta.total ? `${result.meta.total} pedido(s) anterior(es) com este NIF (ver ao lado).` : ''); renderNovoSide();
+  h.className = n.length === 9 && !nifValido(n) ? 'hint err' : 'hint'; h.textContent = (n.length === 9 && !nifValido(n) ? 'Atenção: o dígito de controlo deste NIF não é válido. ' : '') + (result.meta.total ? `${result.meta.total} pedido(s) anterior(es) com este NIF (ver ao lado).` : ''); renderNovoSide(); moradasSugeridas();
 }
 async function codigoHint() {
   const h = $('#codHint'); if (!h) return; const c = formatarCodigo(N.f.codigo);
@@ -5806,7 +6378,7 @@ async function codigoHint() {
   if (!h.isConnected || c !== formatarCodigo(N.f.codigo)) return;
   const dup = result.data.filter(r => r.id !== N.hold && ativo(r));
   if (dup.length) { h.className = 'hint err'; h.innerHTML = `Já existe um agendamento activo com o código ${esc(c)}: ${dup.map(r => `${fmtY(r.data)} ${esc(r.horario)}`).join(', ')}.`; }
-  else { h.className = 'hint'; h.textContent = 'Pode escrever só o número: é formatado como FNC-número-ano.'; }
+  else { h.className = 'hint'; h.textContent = 'Opcional. Pode escrever só o número: é formatado como FNC-número-ano.'; }
 }
 /* o Banco de Portugal ocupa sempre das 08:00 às 12:00 */
 async function ativarBdp() {
@@ -5838,7 +6410,7 @@ function nifMudou() {
 function atalho(k) {
   coletar();
   if (k === 'bdp') {
-    Object.assign(N.f, {nif: '500792771', morada: 'Avenida Arriaga', freguesia: 'Sé', objetos: 'Diversos', obs: '', codigo: '0', telefone: '291 202 470', email: ''});
+    Object.assign(N.f, {nif: '500792771', morada: 'Avenida Arriaga', freguesia: 'Sé', objetos: 'Diversos', obs: '', codigo: '', telefone: '291 202 470', email: ''});
     if (!N.f.nome) N.f.nome = 'Banco de Portugal';
     ativarBdp(); consultarEntidade('500792771', true);
   } else if (k === 'tol') { N.tol = true; N.tolDia = true; renderFormulario(); }
@@ -5847,7 +6419,7 @@ function atalho(k) {
 async function pedidoEntidade(nif) {
   let r;
   try {
-    r = await fetch('/api/entities/search', {
+    r = await Api.raw('/entities/search', {
       method: 'POST', credentials: 'same-origin',
       headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.CIGMA_CSRF},
       body: JSON.stringify({nif})
@@ -5860,22 +6432,45 @@ async function pedidoEntidade(nif) {
   if (!e) return {ok: true, msg: 'Ligação a funcionar. Nenhuma entidade encontrada para este NIF.'};
   return {ok: true, ent: e, msg: `Ligação a funcionar: ${e.name || 'entidade encontrada'}.`};
 }
+/* Endereço da base de Entidades: aceita nomes ou códigos (DICOFRE 3103 = Funchal; 310301…310310 = freguesias, por ordem alfabética) */
+function enderecoEntidade(address) {
+  const clean = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const rotulos = v => v == null ? [] : typeof v !== 'object' ? [v] : [v.conc, v.freg, v.distr, v.code, v.codigo, v.name, v.nome, v.description, v.descricao, v.designation, v.designacao].filter(x => x != null && typeof x !== 'object');
+  const concs = [...rotulos(address.conc), ...rotulos(address.concelho), ...rotulos(address.municipality)].map(clean).filter(Boolean);
+  const fregs = [...rotulos(address.freg), ...rotulos(address.freguesia), ...rotulos(address.parish)].map(clean).filter(Boolean);
+  const distr = rotulos(address.distr).map(clean).find(x => /^\d+$/.test(x)) || '';
+  const cp = Object.values(address).map(v => String(v ?? '').match(/^\s*(9\d{3})\s*-\s*\d{3}\s*$/)).find(Boolean)?.[1] || codigoPostal(address.address);
+  let freguesia = '';
+  for (const label of fregs) {
+    const cod = label.match(/^(?:3103)?(\d{2})$/);
+    if (cod && /^\d+$/.test(label) && (label.length === 6 || !distr || distr === '31')) { freguesia = FREGUESIAS[+cod[1] - 1] || ''; }
+    else freguesia = FREGUESIAS.find(name => { const e = clean(name); return label === e || label === `funchal (${e})` || label === `${e} (funchal)` || label === `funchal - ${e}` || label === `${e} - funchal`; }) || '';
+    if (freguesia) break;
+  }
+  const funchalConc = concs.some(c => c.includes('funchal') || c === '3103' || (c === '03' && (!distr || distr === '31')));
+  const outroConc = !funchalConc && concs.length > 0;
+  let fora = cp ? !cp.startsWith('90') : outroConc;
+  if (fora) freguesia = '';
+  if (!fora && outroConc && !freguesia) fora = true;
+  return {morada: typeof address.address === 'string' ? address.address.trim() : '', freguesia, ...(fora ? {fora: true} : {})};
+}
 function moradaEntidade(entity) {
   const addresses = (Array.isArray(entity.addresses) ? entity.addresses : []).filter(address => !address.deleted_at);
   const preferred = entity.preferred_address;
   if (!preferred || typeof preferred !== 'object' || preferred.deleted_at) return {morada: '', freguesia: ''};
   const related = preferred.id != null ? addresses.find(address => String(address.id) === String(preferred.id)) : null;
-  const address = {...preferred, ...related};
-  const clean = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
-  const municipality = clean(address.conc?.conc || address.conc?.name);
-  const parish = address.freg;
-  const labels = typeof parish === 'string' ? [parish] : [parish?.freg, parish?.name, parish?.description, parish?.descricao];
-  const freguesia = (!municipality || municipality === 'funchal')
-    ? FREGUESIAS.find(name => labels.some(label => { const value = clean(label), expected = clean(name); return value === expected || value === `funchal (${expected})` || value === `${expected} (funchal)`; })) || '' : '';
-  return {morada: typeof address.address === 'string' ? address.address.trim() : '', freguesia};
+  return enderecoEntidade({...preferred, ...related});
+}
+/* todas as moradas ativas da entidade (a preferida primeiro) */
+function moradasEntidade(entity) {
+  const preferred = entity.preferred_address && !entity.preferred_address.deleted_at ? entity.preferred_address : null;
+  const addresses = (Array.isArray(entity.addresses) ? entity.addresses : []).filter(address => address && !address.deleted_at);
+  const lista = [];
+  if (preferred) lista.push(moradaEntidade(entity));
+  addresses.filter(a => !preferred || String(a.id) !== String(preferred.id)).forEach(a => lista.push(enderecoEntidade(a)));
+  return lista.filter(a => a.morada);
 }
 async function consultarEntidade(nif, auto = false) {
-  const initialAddress = Object.fromEntries(['morada', 'freguesia'].map(field => [field, $('#f_' + field)?.value || '']));
   const r = await pedidoEntidade(nif);
   if (!r.ok) return toast('Base de Entidades: ' + esc(r.msg), 'err', 9000);
   if (!r.ent) { if (!auto) toast('Nenhuma entidade foi encontrada.', 'info'); return; }
@@ -5884,25 +6479,314 @@ async function consultarEntidade(nif, auto = false) {
   if (e.name) $('#f_nome').value = e.name;
   if (e.preferred_email && e.preferred_email.email) $('#f_email').value = e.preferred_email.email;
   if (e.preferred_contact && e.preferred_contact.contact_number) $('#f_telefone').value = fmtTel(String(e.preferred_contact.contact_number).replace(/\s/g, ''));
-  const address = moradaEntidade(e);
-  const previous = N.entityAddressFill || {};
-  const filled = {nif};
-  for (const field of ['morada', 'freguesia']) {
-    const input = $('#f_' + field);
-    if (!input || input.value !== initialAddress[field]) continue;
-    const wasAutomatic = previous[field] !== undefined && input.value === previous[field];
-    if (input.value.trim() && !wasAutomatic) continue;
-    if (address[field] || wasAutomatic) { input.value = address[field]; filled[field] = address[field]; }
+  const moradas = moradasEntidade(e);
+  N.moradaEnt = moradas.length ? {nif, lista: moradas} : null;
+  try { console.info('[Entidades] moradas recebidas', [e.preferred_address, ...(e.addresses || [])].filter(Boolean).map(x => ({address: x.address, conc: x.conc, freg: x.freg, distr: x.distr})), '→ interpretadas', moradas); } catch (err) {}
+  coletar(); moradasSugeridas();
+  toast(N.moradaEnt ? 'Dados preenchidos a partir da base de Entidades. Confirme com o munícipe a morada de recolha (sugestões abaixo do campo Morada).' : 'Dados preenchidos a partir da base de Entidades.');
+}
+/* Morada: não é preenchida automaticamente. Sugere a morada da base de Entidades e as moradas de pedidos anteriores do mesmo NIF; o colaborador confirma com um clique ou escreve outra. */
+function origemMorada(origens) {
+  const ent = origens.includes('Base de Entidades'), ped = origens.filter(o => o !== 'Base de Entidades');
+  return [ent ? 'Base de Entidades' : '', ped.length === 1 ? ped[0] : ped.length ? `${ped.length} pedidos anteriores` : ''].filter(Boolean).join(' · ');
+}
+function moradasSugeridas() {
+  const box = $('#moradaSug'); if (!box) return;
+  const n = digits(N.f.nif);
+  if (N.bdp || N.tol || n.length !== 9) { box.hidden = true; box.innerHTML = ''; return; }
+  const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[.,;º°ª]/g, ' ').replace(/\s+/g, ' ').trim();
+  const lista = []; const vistos = new Map();
+  const juntar = (morada, freguesia, origem) => {
+    morada = String(morada || '').trim(); if (!morada) return;
+    const k = chaveMorada(morada);
+    if (vistos.has(k)) { const s = vistos.get(k); if (!s.freguesia && freguesia) s.freguesia = freguesia; if (!s.origens.includes(origem)) s.origens.push(origem); return; }
+    const s = {morada, freguesia: freguesia || '', origens: [origem]}; vistos.set(k, s); lista.push(s);
+  };
+  if (N.moradaEnt && N.moradaEnt.nif === n) N.moradaEnt.lista.forEach(a => { juntar(a.morada, a.freguesia, 'Base de Entidades'); const s = vistos.get(chaveMorada(a.morada)); if (s) s.fora = !!a.fora; });
+  if (N.previousNif === n) (N.previous || []).filter(r => r.morada && r.codigo !== 'TOLERÂNCIA').forEach(r => juntar(r.morada, r.freguesia, `Pedido de ${fmtY(r.data)}`));
+  if (!lista.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const atual = norm($('#f_morada')?.value), fregAtual = $('#f_freguesia')?.value || '';
+  box.hidden = false;
+  box.innerHTML = `<div class="msug-t">Moradas conhecidas para este NIF: confirme com o munícipe. Se for outra, escreva-a no campo acima.</div>${lista.slice(0, 6).map((s, i) => {
+    const sel = atual && atual === norm(s.morada) && (!s.freguesia || s.freguesia === fregAtual);
+    if (s.fora || (s.fora !== false && foraDoFunchal(s.morada))) return `<div class="msug-i fora" title="Morada fora do concelho do Funchal: não pode ser agendada"><span class="msug-c">${ic('x')}</span><span class="msug-m">${esc(s.morada)}</span><span class="msug-o">Fora do Funchal · ${esc(origemMorada(s.origens))}</span></div>`;
+    return `<button type="button" class="msug-i${sel ? ' on' : ''}" data-msug="${i}" aria-pressed="${sel}" title="${sel ? 'Morada confirmada' : 'Confirmar esta morada'}"><span class="msug-c">${ic('check')}</span><span class="msug-m">${esc(s.morada)}${s.freguesia ? ` <span class="msug-f">· ${esc(s.freguesia)}</span>` : ''}</span><span class="msug-o">${esc(origemMorada(s.origens))}</span></button>`;
+  }).join('')}`;
+  $$('[data-msug]', box).forEach(b => b.onclick = () => {
+    const s = lista[+b.dataset.msug];
+    $('#f_morada').value = s.morada; $('#f_morada').classList.remove('bad');
+    if (s.freguesia && FREGUESIAS.includes(s.freguesia)) { $('#f_freguesia').value = s.freguesia; $('#f_freguesia').classList.remove('bad'); }
+    N.fregAuto = null; coletar(); moradasSugeridas(); campanhaFreguesiaHint(); freguesiaPelaMorada();
+  });
+}
+/* Freguesia pela morada: o código postal identifica o concelho (90xx = Funchal); a rua é procurada nos pedidos já registados (incluindo os importados do Access) */
+const CONCELHOS_FORA = ['camara de lobos', 'estreito de camara de lobos', 'santa cruz', 'canico', 'camacha', 'machico', 'santana', 'sao vicente', 'porto moniz', 'ribeira brava', 'ponta do sol', 'calheta', 'porto santo', 'curral das freiras', 'gaula', 'santo antonio da serra', 'jardim da serra', 'quinta grande', 'campanario'];
+function codigoPostal(morada) { const m = String(morada || '').match(/\b(9\d{3})\s*[-–]\s*\d{3}\b/); return m ? m[1] : ''; }
+function foraDoFunchal(morada) {
+  const cp = codigoPostal(morada);
+  if (cp) return !cp.startsWith('90');
+  const partes = String(morada || '').split(/[,;–]|\s-\s/).map(p => normRua(p, true)).filter(Boolean);
+  if (partes.length < 2 || partes.includes('funchal')) return false;
+  return CONCELHOS_FORA.includes(partes[partes.length - 1]);
+}
+function normRua(morada, completa) {
+  let t = String(morada || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (!completa) t = t.replace(/\b9\d{3}\s*[-–]\s*\d{3}\b.*$/, '');
+  t = t.replace(/[.,;:()\/º°ª"'«»-]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (completa) return t;
+  const abrev = {r: 'rua', av: 'avenida', trav: 'travessa', tv: 'travessa', trv: 'travessa', tr: 'travessa', bl: 'bloco', blc: 'bloco', edf: 'edificio', edif: 'edificio', cam: 'caminho', cm: 'caminho', est: 'estrada', estr: 'estrada', cc: 'calcada', calc: 'calcada', lg: 'largo', pc: 'praca', pr: 'praca', bc: 'beco', vr: 'vereda', ver: 'vereda', ent: 'entrada', urb: 'urbanizacao', bª: 'bairro', br: 'bairro', bo: 'bairro', sto: 'santo', sta: 'santa', s: 'sao', dr: 'doutor', eng: 'engenheiro', cons: 'conselheiro', cmdt: 'comandante', d: 'dom'};
+  const p = t.split(' ').map(w => abrev[w] || w);
+  const fim = p.findIndex((w, i) => i > 0 && (/^\d/.test(w) || ['n', 'no', 'nr', 'numero', 'lote', 'lt', 'bloco', 'blc', 'apartamento', 'apt', 'andar', 'porta', 'piso', 'casa', 'fraccao', 'fracao', 'edificio', 'edf', 'funchal'].includes(w)));
+  return (fim > 0 ? p.slice(0, fim) : p).filter(w => !['de', 'da', 'do', 'das', 'dos', 'e'].includes(w)).join(' ').trim();
+}
+/* ===== Objetos para recolha: lista de resíduos com quantidades (partilhada pela equipa) ===== */
+const normObj = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function residuosRever() { const l = DB.d.config.residuosRever; return Array.isArray(l) ? l.map(r => String(r || '').trim()).filter(Boolean) : []; }
+function residuosLista() { const l = DB.d.config.residuos; return (Array.isArray(l) ? l : DEFAULT_CONFIG.residuos).map(r => String(r || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')); }
+/* texto gravado numa só linha, separado por vírgulas: «2 × Sofá, 1 × Colchão de casal, detalhes»; pedidos antigos ficam nos detalhes */
+function objParse(txt) {
+  const itens = [], linhas = [];
+  /* as mudanças de linha do texto original (pedidos do Access) mantêm-se nos detalhes */
+  String(txt || '').replace(/\r/g, '').split('\n').forEach(linha => {
+    const resto = [];
+    linha.split(/,(?![^(]*\))/).forEach(l => { const m = l.match(/^\s*(\d{1,3})\s*[×xX]\s+(.+?)\s*$/); if (m && +m[1] > 0) itens.push({nome: m[2], qtd: +m[1]}); else if (l.trim()) resto.push(l.trim()); });
+    if (resto.length) linhas.push(resto.join(', '));
+  });
+  return {itens, det: linhas.join('\n')};
+}
+/* separa o que é para recolher (resíduos/descrição) dos outros detalhes (texto livre e observações do Access) */
+function objPartes(r) {
+  const {itens, det} = objParse(r && r.objetos), obs = String((r && r.obs) || '').trim();
+  return itens.length ? {main: itens.map(i => `${i.qtd} × ${i.nome}`).join('\n'), det: [det, obs].filter(Boolean).join('\n')} : {main: det, det: obs};
+}
+function objTexto(itens, det) { return [...itens.filter(i => i.qtd > 0).map(i => `${i.qtd} × ${i.nome}`), String(det || '').replace(/\s*\n+\s*/g, ', ').trim()].filter(Boolean).join(', '); }
+/* objetos para os documentos impressos: um resíduo por linha e depois os outros detalhes (incluindo as observações vindas do Access) */
+function objLinhas(r) { const {itens, det} = objParse(r && r.objetos); return [...itens.map(i => `${i.qtd} × ${i.nome}`), det, r && r.obs ? String(r.obs).trim() : ''].filter(Boolean).join('\n'); }
+function naoRecolhido(nome) {
+  const n = normObj(nome); if (n.length < 3) return '';
+  const linhas = String(DB.d.config.txtNaoRecolhe || TXT_NAO_RECOLHE).split('\n').map(l => l.match(/^\s*-\s*(.+)$/)).filter(Boolean).map(m => m[1].replace(/\(.*?\)/g, '').trim());
+  return linhas.find(l => { const k = normObj(l); return k.length > 2 && (n.includes(k) || k.includes(n)); }) || '';
+}
+/* chave de comparação: sem acentos, minúsculas e cada palavra no singular («cadeiras» = «Cadeira») */
+const objSing = w => w.length < 4 ? w : w.replace(/(oes|aes)$/, 'ao').replace(/ns$/, 'm').replace(/([rzl])es$/, '$1').replace(/s$/, '');
+const objChave = s => normObj(s).replace(/[^a-z0-9 /]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').map(objSing).join(' ');
+const OBJ_NUM = {um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10};
+/* separa por vírgulas, pontos e vírgulas e mudanças de linha, exceto dentro de parênteses («Madeiras (máx. 1,1 m³)») */
+function objPartir(txt) { const out = []; let cur = '', d = 0; for (const c of String(txt || '')) { if (c === '(') d++; else if (c === ')') d = Math.max(0, d - 1); if (!d && /[,;\n]/.test(c)) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; }
+const OBJ_E = /\s+e\s+(?=(?:\d+\s*|um\s|uma\s|dois\s|duas\s|tr[eê]s\s)?[a-zà-ÿ])(?![^(]*\))/i;
+/* nome no singular, para a lista de resíduos («Cadeiras de praia» → «Cadeira de praia», «Televisões» → «Televisão»);
+   as palavras depois de «de/da/do…» ficam como estão e as invariáveis (lápis, óculos, micro-ondas…) não mudam */
+const OBJ_INV = new Set(['lapis', 'pires', 'virus', 'tenis', 'oculos', 'cais', 'atlas', 'onibus', 'mais', 'tras', 'gas', 'mes', 'pais', 'ferias', 'calcas', 'calças']);
+function objSingPal(w) {
+  const n = normObj(w); if (n.length < 4 || OBJ_INV.has(n) || w.includes('-') || !/s$/i.test(w) || /[áéíóú]s$/i.test(w)) return w;
+  const rules = [[/ões$/i, 'ão'], [/ães$/i, 'ão'], [/ãos$/i, 'ão'], [/ns$/i, 'm'], [/[éÉ]is$/, 'el'], [/eis$/i, 'el'], [/ais$/i, 'al'], [/óis$/i, 'ol'], [/uis$/i, 'ul'], [/([rRzZ])es$/, '$1'], [/([aeiouAEIOU])s$/, '$1']];
+  for (const [re, by] of rules) if (re.test(w)) { const r = w.replace(re, by); return w === w.toUpperCase() ? r.toUpperCase() : r; }
+  return w;
+}
+function objSingular(nome) {
+  let prep = false;
+  return String(nome || '').split(/(\s+|\/|\(|\))/).map(t => {
+    if (/^(\s+|\/|\(|\))$/.test(t) || !t) { if (t === '(') prep = true; return t; }
+    const low = normObj(t); if (['de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'para', 'em', 'a', 'e', 'ou'].includes(low)) { prep = low !== 'e' && low !== 'ou'; return t; }
+    if (prep || /\d/.test(t)) return t; return objSingPal(t);
+  }).join('');
+}
+const OBJ_NAO = new Set(['pedido', 'pedidos', 'recolha', 'recolhas', 'recolher', 'lixo', 'lixos', 'residuo', 'residuos', 'municipe', 'municipes', 'para', 'que', 'quer', 'querem', 'precisa', 'precisam', 'solicita', 'solicitam', 'favor', 'varios', 'varias', 'diversos', 'diversas', 'etc', 'outros', 'outras', 'coisas', 'tem', 'pretende', 'porque', 'pois', 'morada', 'telefone', 'contacto']);
+/* devolve o motivo quando o texto não parece o nome de um objeto ('' quando parece) */
+function objInvalido(nome) {
+  const bare = String(nome || '').replace(/\([^)]*\)/g, '').trim();
+  const words = bare.split(/[\s/-]+/).filter(w => w && !['de', 'da', 'do', 'das', 'dos', 'e', 'com', 'sem', 'em'].includes(normObj(w)));
+  const nao = words.find(w => OBJ_NAO.has(normObj(w)));
+  if (nao) return `«${nao}» não faz parte do nome de um objeto. Escreva só o objeto (ex.: Sofá, Colchão); as informações sobre o pedido vão para «Outros detalhes do pedido».`;
+  if (bare.length > 40 || words.length > 4) return 'O nome do objeto deve ser curto (até 4 palavras e 40 caracteres). Informações sobre o pedido vão para «Outros detalhes do pedido».';
+  if (/[.?!:]/.test(bare) || /\d/.test(bare)) return 'O nome do objeto não pode ter números nem pontuação de frase. A quantidade escreve-se à frente (ex.: 3 cadeiras).';
+  return '';
+}
+/* regra 2: objetos parecidos já na lista (grafia próxima ou palavra principal igual) */
+function objDist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({length: b.length + 1}, (_, j) => j); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; }
+function objParecidos(nome, max = 4) {
+  const k = objChave(nome).replace(/-/g, ' '); if (k.length < 3) return [];
+  const kw = k.split(' ').filter(w => w.length >= 4);
+  return residuosLista().map(x => { const c = objChave(x).replace(/-/g, ' '), cw = c.split(' ');
+    const sc = c === k ? 9 : objDist(c, k) <= (k.length > 6 ? 2 : 1) ? 3 : cw[0] && kw[0] && objDist(cw[0], kw[0]) <= 1 ? 2 : kw.some(w => cw.includes(w)) ? 1 : 0; return [x, sc]; })
+    .filter(([, sc]) => sc > 0 && sc < 9).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt')).slice(0, max).map(e => e[0]);
+}
+function objResiduo(nome) { const k = objChave(nome); return residuosLista().find(x => objChave(x) === k) || ''; }
+/* separa o texto escrito em objetos: vírgulas, pontos e vírgulas, mudanças de linha e « e »; o número à frente é a quantidade */
+function objSeparar(txt) {
+  return objPartir(txt).flatMap(p => p.split(OBJ_E)).map(p => p.replace(/^[\s.\-–—•*:]+|[\s.\-–—•*:]+$/g, '')).filter(Boolean).map(p => {
+    let qtd = 1; const m = p.match(/^(\d{1,3})\s*(?:[x×]\s*)?(.+)$/i);
+    if (m) { qtd = Math.max(1, +m[1]); p = m[2]; }
+    else { const w = p.split(/\s+/), n = OBJ_NUM[normObj(w[0])]; if (n && w.length > 1) { qtd = n; p = w.slice(1).join(' '); } }
+    p = p.replace(/^(?:de|da|do|das|dos)\s+/i, '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!p) return null;
+    const existe = objResiduo(p), sg = objSingular(p), nome = existe || sg[0].toUpperCase() + sg.slice(1);
+    return {nome, qtd: Math.min(999, qtd), existe: !!existe, nr: existe ? '' : naoRecolhido(nome), erro: existe ? '' : objInvalido(p), parecidos: existe ? [] : objParecidos(nome, 3)};
+  }).filter(Boolean).reduce((acc, o) => { const j = acc.find(x => objChave(x.nome) === objChave(o.nome)); if (j) j.qtd = Math.min(999, j.qtd + o.qtd); else acc.push(o); return acc; }, []);
+}
+/* os mais pedidos: contagem dos resíduos nos pedidos carregados; completa com a ordem da lista */
+function objMaisPedidos(max = 12) {
+  const lista = residuosLista(), conta = new Map();
+  (DB.d.agend || []).forEach(r => objParse(r.objetos).itens.forEach(i => { const n = objResiduo(i.nome); if (n) conta.set(n, (conta.get(n) || 0) + i.qtd); }));
+  const top = [...conta.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, max);
+  const base = (Array.isArray(DB.d.config.residuos) ? DB.d.config.residuos : DEFAULT_CONFIG.residuos).map(x => String(x || '').trim()).filter(x => x && lista.includes(x));
+  for (const x of base) { if (top.length >= max) break; if (!top.includes(x)) top.push(x); }
+  return top;
+}
+function objPickHtml(f) {
+  /* pedidos antigos: o texto livre que vinha junto dos objetos passa para os outros detalhes do pedido */
+  const {itens, det} = objParse(f.objetos);
+  if (det) { f.obs = [String(f.obs || '').trim(), det].filter(Boolean).join('\n'); f.objetos = objTexto(itens); }
+  return `<textarea id="f_objetos" hidden>${esc(f.objetos || '')}</textarea><div class="objp" id="objPick">
+    <div><div class="objt">Objetos do pedido <span class="objn0" id="objTot">0</span></div><div class="objsel" id="objSel"></div></div>
+    <div class="objadd"><div class="objt">Lista de objetos <span class="hint" style="margin:0;text-transform:none;letter-spacing:0;font-weight:400">— clique no objeto para o acrescentar (um clique por unidade)</span></div>
+      <div class="objbi">${ic('search')}<input class="in" id="objBusca" placeholder="Procurar na lista (ex.: sofá, colchão)…" autocomplete="off"></div>
+      <div class="objc objlista" id="objCat"></div>
+      <div class="objfim" id="objFim"></div>
+    </div>
+  </div>`;
+}
+function objMudar(itens) {
+  const ta = $('#f_objetos'); if (!ta) return;
+  ta.value = objTexto(itens); $('#objPick')?.classList.remove('bad'); coletar(); objRender();
+}
+function objJuntar(nome, qtd = 1) {
+  const {itens} = objParse($('#f_objetos').value);
+  const i = itens.find(x => objChave(x.nome) === objChave(nome));
+  if (i) i.qtd = Math.min(999, i.qtd + qtd); else itens.push({nome, qtd: Math.min(999, qtd)});
+  N.objUlt = objChave(nome); objMudar(itens);
+}
+/* objeto que não está na lista: janela própria, um objeto de cada vez, com as regras e os parecidos */
+function objNovoDlg(sugestao = '') {
+  const ini = objPartir(sugestao)[0] || '', pre = ini.replace(/^\d{1,3}\s*(?:[x×]\s*)?/i, '').trim(), q0 = (ini.match(/^(\d{1,3})/) || [])[1];
+  const m = modal({title: 'Adicionar novo objeto', body: `<p class="muted" style="margin-top:0">Escreva <b>só o nome de um objeto</b> (ex.: Desumidificador). Informações sobre o pedido vão para «Outros detalhes do pedido».${Session.user?.isAdministrator ? '' : ' O objeto novo fica também na lista, por rever pelos administradores.'}</p>
+      <div class="objnovo"><div class="f"><label for="onNome">Nome do objeto</label><input class="in" id="onNome" maxlength="60" value="${esc(pre)}" autocomplete="off"></div>
+      <div class="f"><label for="onQtd">Quantidade</label><span class="qty"><button type="button" data-nq="-1" aria-label="Menos">−</button><input id="onQtd" inputmode="numeric" value="${Math.max(1, Math.min(999, +q0 || 1))}"><button type="button" data-nq="1" aria-label="Mais">+</button></span></div></div>
+      <div id="onInfo" class="mt12"></div>`,
+    actions: [{label: 'Cancelar'}, {label: 'Adicionar ao pedido', cls: 'pri', icon: 'plus', onClick: async close => {
+      const v = estado(); if (!v.nome) { $('#onNome', m.ov).focus(); return toast('Escreva o nome do objeto.', 'warn'); }
+      if (v.erro) return toast(v.erro, 'warn', 8000);
+      if (!v.existe && v.nr && !await confirmDlg(`«${esc(v.nome)}» parece corresponder a <b>${esc(v.nr)}</b>, que consta da lista de resíduos que <b>não são recolhidos</b> pela Câmara.<br><br>Adicionar mesmo assim?`, {ok: 'Adicionar', title: 'Resíduo não recolhido'})) return;
+      close(); objJuntar(v.nome, v.qtd);
+      if (v.existe) return toast(`«${v.nome}» já estava na lista e foi acrescentado ao pedido.`);
+      try { const n = await DB.addResiduo(v.nome) || v.nome; toast(`«${n}» foi acrescentado ao pedido e à lista de objetos${Session.user?.isAdministrator ? '' : ' (fica por rever pelos administradores)'}.`); }
+      catch (e) { toast(`«${v.nome}» ficou no pedido, mas não foi possível acrescentá-lo à lista: ${e.message || e}`, 'warn', 8000); }
+      objRender();
+    }}]});
+  const btnOk = $$('.mf .btn', m.ov).pop();
+  function estado() {
+    const raw = $('#onNome', m.ov).value.replace(/\s+/g, ' ').trim(), qtd = Math.max(1, Math.min(999, parseInt($('#onQtd', m.ov).value, 10) || 1));
+    if (!raw) return {nome: '', qtd};
+    const ex = objResiduo(raw), sg = objSingular(raw), nome = ex || sg[0].toUpperCase() + sg.slice(1);
+    const erro = ex ? '' : (objPartir(raw).length > 1 ? 'Escreva um objeto de cada vez. Depois de adicionar este, pode acrescentar outro.' : objInvalido(raw));
+    return {nome, qtd, existe: !!ex, erro, nr: ex ? '' : naoRecolhido(nome), parecidos: ex ? [] : objParecidos(nome)};
   }
-  N.entityAddressFill = filled;
-  coletar();
-  toast('Dados preenchidos a partir da base de Entidades. Confirme a morada de recolha.');
+  const desenhar = () => {
+    const v = estado(), info = $('#onInfo', m.ov);
+    info.innerHTML = !v.nome ? '' : v.existe ? `<div class="al ok">${ic('check')}<div>«${esc(v.nome)}» já existe na lista — é esse que será acrescentado.</div></div>`
+      : v.erro ? `<div class="objerr">${ic('alert')}<div>${esc(v.erro)}</div></div>`
+      : `${v.parecidos.length ? `<div class="objpp" style="padding:0 0 8px">Já existe na lista? ${v.parecidos.map(x => `<button type="button" data-onpar="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}<div class="hint" style="margin:0">Será criado o objeto <b>${esc(v.nome)}</b>${v.nr ? ` — <span style="color:var(--warn)">parece corresponder a «${esc(v.nr)}», que não é recolhido</span>` : ''}.</div>`;
+    $$('[data-onpar]', info).forEach(b => b.onclick = () => { $('#onNome', m.ov).value = b.dataset.onpar; desenhar(); });
+    if (btnOk) btnOk.disabled = !v.nome || !!v.erro;
+  };
+  $('#onNome', m.ov).addEventListener('input', desenhar);
+  $('#onNome', m.ov).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (btnOk && !btnOk.disabled) btnOk.click(); } });
+  $$('[data-nq]', m.ov).forEach(b => b.onclick = () => { const i = $('#onQtd', m.ov); i.value = Math.max(1, Math.min(999, (parseInt(i.value, 10) || 1) + +b.dataset.nq)); });
+  desenhar();
+}
+function objRender() {
+  const sel = $('#objSel'), cat = $('#objCat'); if (!sel || !cat) return;
+  const {itens} = objParse($('#f_objetos').value);
+  $('#objTot').textContent = itens.reduce((a, i) => a + i.qtd, 0);
+  sel.innerHTML = itens.length ? itens.map((i, k) => `<div class="objr${N.objUlt && objChave(i.nome) === N.objUlt ? ' novo' : ''}"><span class="objnm">${esc(i.nome)}</span>
+      <span class="qty"><button type="button" data-oq="-1" data-ok="${k}" title="Menos" aria-label="Menos">−</button><input inputmode="numeric" data-oi="${k}" value="${i.qtd}" aria-label="Quantidade de ${esc(i.nome)}"><button type="button" data-oq="1" data-ok="${k}" title="Mais" aria-label="Mais">+</button></span>
+      <button type="button" class="ibtn" data-od="${k}" title="Retirar do pedido">${ic('x')}</button></div>`).join('')
+    : '<div class="objvazio">Ainda sem objetos. Escolha na lista abaixo.</div>';
+  N.objUlt = null;
+  const q = $('#objBusca')?.value || '', nq = normObj(q), kq = objChave(q);
+  const lista = [...residuosLista()].sort((a, b) => a.localeCompare(b, 'pt')), qtdDe = nome => itens.find(i => objChave(i.nome) === objChave(nome))?.qtd || 0;
+  const chip = x => { const n = qtdDe(x); return `<button type="button" class="${n ? 'sel' : ''}" data-oa="${esc(x)}">${n ? `<b>${n}×</b> ` : ''}${esc(x)}</button>`; };
+  const achados = nq ? lista.filter(x => normObj(x).includes(nq) || objChave(x).includes(kq)) : lista;
+  const par = nq && !achados.length ? objParecidos(q) : [];
+  cat.innerHTML = achados.length ? achados.map(chip).join('')
+    : `<div class="objsem">Nenhum objeto da lista corresponde a «${esc(q.trim())}».${par.length ? ` Parecidos: ${par.map(chip).join('')}` : ''}</div>`;
+  $('#objFim').innerHTML = `<span>${nq ? `${achados.length} de ${lista.length} objetos.` : `${lista.length} objetos na lista.`} Não encontra o objeto?</span><button type="button" class="btn sm" data-onovo>${ic('plus')}Adicionar novo objeto</button>`;
+  const ler = () => objParse($('#f_objetos').value).itens;
+  $$('[data-oq]', sel).forEach(b => b.onclick = () => { const it = ler(), i = it[+b.dataset.ok]; i.qtd = Math.max(0, Math.min(999, i.qtd + +b.dataset.oq)); objMudar(it.filter(x => x.qtd > 0)); });
+  $$('[data-oi]', sel).forEach(inp => inp.onchange = () => { const it = ler(), v = parseInt(inp.value, 10); it[+inp.dataset.oi].qtd = isNaN(v) ? 1 : Math.max(0, Math.min(999, v)); objMudar(it.filter(x => x.qtd > 0)); });
+  $$('[data-od]', sel).forEach(b => b.onclick = () => { const it = ler(); it.splice(+b.dataset.od, 1); objMudar(it); });
+  $$('[data-oa]', cat).forEach(b => b.onclick = () => objJuntar(b.dataset.oa));
+  $('[data-onovo]', $('#objFim')).onclick = () => objNovoDlg(achados.length ? '' : q.trim());
+}
+function objLigar() {
+  if (!$('#objPick')) return;
+  $('#objBusca').addEventListener('input', objRender);
+  /* Enter só escolhe quando a pesquisa deixa um único objeto; não cria objetos */
+  $('#objBusca').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    const b = $$('#objCat [data-oa]'); if (b.length === 1) { objJuntar(b[0].dataset.oa); $('#objBusca').value = ''; objRender(); $('#objBusca').focus(); }
+    else if (!b.length) objNovoDlg($('#objBusca').value.trim());
+  });
+  $('#f_obs')?.addEventListener('input', coletar);
+  objRender();
+}
+/* limpeza da lista de resíduos (configurações): separa frases em objetos, tira quantidades e junta repetidos */
+function residuosLimpeza() {
+  const atual = residuosLista(), nova = [], mudou = [];
+  const junta = nome => { nome = objSingular(nome); const k = objChave(nome); if (!k) return null; const j = nova.find(x => objChave(x) === k); if (j) return j; nova.push(nome); return nome; };
+  /* primeiro os nomes que já estão limpos, para ficarem com a grafia que têm */
+  const limpo = x => objSeparar(x).length === 1 && objSeparar(x)[0].qtd === 1 && !/^\s*\d/.test(x) && objPartir(x).length === 1;
+  atual.filter(limpo).forEach(x => { const j = nova.find(y => objChave(y) === objChave(objSingular(x))), r = junta(x); if (r !== x) mudou.push({de: x, para: [r], junto: !!j}); });
+  atual.filter(x => !limpo(x)).forEach(x => {
+    const partes = objPartir(x).flatMap(p => p.split(/\s+e\s+(?![^(]*\))/i)).map(p => p.trim()).filter(Boolean).map(p => {
+      p = p.replace(/^(\d{1,3})\s*(?:[x×]\s*)?/i, '').replace(/^(?:um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+/i, '').replace(/^(?:de|da|do|das|dos)\s+/i, '').replace(/^[\s.\-–—•*:]+|[\s.\-–—•*:]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      return p ? p[0].toUpperCase() + p.slice(1) : '';
+    }).filter(Boolean);
+    mudou.push({de: x, para: [...new Set(partes.map(junta).filter(Boolean))]});
+  });
+  return {nova: nova.sort((a, b) => a.localeCompare(b, 'pt')), mudou, antes: atual.length};
+}
+/* chave para juntar moradas iguais escritas de forma diferente (TRV/Travessa, vírgulas, «de/da/do») */
+function chaveMorada(morada) {
+  const sem = normRua(String(morada || '').replace(/\b9\d{3}\s*[-–]\s*\d{3}\b/g, ' '), true).split(' ');
+  return sem.map(w => (normRua(w + ' 1', false)) || w).filter(w => w && !['de', 'da', 'do', 'das', 'dos', 'e', 'funchal'].includes(w)).join(' ');
+}
+async function freguesiaPelaMorada() {
+  const hint = $('#fregHint'); if (!hint || N.bdp || N.tol) return;
+  const base = 'Só são agendadas recolhas no concelho do Funchal.';
+  const morada = $('#f_morada')?.value || '', sel = $('#f_freguesia');
+  const pronto = (cls, html) => { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.innerHTML = html; };
+  if (foraDoFunchal(morada)) { $('#f_morada').classList.add('bad'); return pronto('err', `${ic('x')} Esta morada fica fora do concelho do Funchal${codigoPostal(morada) ? ` (código postal ${esc(codigoPostal(morada))})` : ''}: o pedido não pode ser agendado.`); }
+  const rua = normRua(morada, false);
+  if (rua.split(' ').length < 2 || rua.length < 6) return pronto('', base);
+  const ent = N.moradaEnt && N.moradaEnt.nif === digits(N.f.nif) ? N.moradaEnt.lista.find(a => normRua(a.morada, false) === rua) : null;
+  if (ent && ent.fora) { $('#f_morada').classList.add('bad'); return pronto('err', `${ic('x')} Segundo a base de Entidades, esta morada fica fora do concelho do Funchal: o pedido não pode ser agendado.`); }
+  if (ent && ent.freguesia) {
+    if (!sel.value || sel.value === N.fregAuto) { sel.value = ent.freguesia; sel.classList.remove('bad'); N.fregAuto = ent.freguesia; coletar(); campanhaFreguesiaHint(); moradasSugeridas(); }
+    return pronto(sel.value === ent.freguesia ? 'ok' : 'err', sel.value === ent.freguesia ? `${ic('check')} Freguesia identificada pela base de Entidades: ${esc(ent.freguesia)}.` : `Atenção: na base de Entidades esta morada é da freguesia ${esc(ent.freguesia)}. Confirme a freguesia.`);
+  }
+  const pedido = N.fregPedido = (N.fregPedido || 0) + 1;
+  let dados = [];
+  try { dados = (await DB.query({q: rua.split(' ').slice(1).sort((x, y) => y.length - x.length)[0] || rua, per_page: 200, list: 1})).data || []; } catch (e) { return pronto('', base); }
+  if (pedido !== N.fregPedido || !hint.isConnected || normRua($('#f_morada').value, false) !== rua) return;
+  const cont = {};
+  dados.filter(r => r.morada && FREGUESIAS.includes(r.freguesia) && normRua(r.morada, false) === rua).forEach(r => { cont[r.freguesia] = (cont[r.freguesia] || 0) + 1; });
+  const lista = Object.entries(cont).sort((a, b) => b[1] - a[1]); const total = lista.reduce((s, x) => s + x[1], 0);
+  if (!lista.length) return pronto('', `${base} Rua sem pedidos anteriores: selecione a freguesia.`);
+  const [fr, n] = lista[0];
+  if (n / total >= 0.8) {
+    if (!sel.value || sel.value === N.fregAuto) { sel.value = fr; sel.classList.remove('bad'); N.fregAuto = fr; coletar(); campanhaFreguesiaHint(); moradasSugeridas(); }
+    return pronto(sel.value === fr ? 'ok' : 'err', sel.value === fr ? `${ic('check')} Freguesia identificada pela morada: ${esc(fr)} (${total} pedido${total > 1 ? 's' : ''} anterior${total > 1 ? 'es' : ''} nesta rua).` : `Atenção: os pedidos anteriores nesta rua são da freguesia ${esc(fr)}. Confirme a freguesia.`);
+  }
+  pronto('', `Esta rua abrange mais de uma freguesia: ${lista.map(([f, c]) => `${esc(f)} (${c})`).join(', ')}. Confirme a freguesia com o munícipe.`);
 }
 function validarCampos(f) {
-  const obrig = {nif: 'NIF', nome: 'Nome', telefone: 'Telefone', morada: 'Morada', freguesia: 'Freguesia', objetos: 'Objetos para recolha', codigo: 'Código Funchal Alerta'};
+  const obrig = {nif: 'NIF', canal: 'Canal', nome: 'Nome', telefone: 'Telefone', morada: 'Morada', freguesia: 'Freguesia', objetos: 'Objetos para recolha'};
+  if (N.bdp) delete obrig.canal;
   const falta = Object.keys(obrig).filter(k => !String(f[k] || '').trim());
   falta.forEach(k => { const el = $('#f_' + k); if (el) el.classList.add('bad'); });
-  return falta.map(k => obrig[k]);
+  if (falta.includes('objetos')) $('#objPick')?.classList.add('bad');
+  if (!N.bdp && f.freguesia && !FREGUESIAS.includes(f.freguesia)) { $('#f_freguesia')?.classList.add('bad'); falta.push('Freguesia'); }
+  return falta.map(k => obrig[k] || k);
 }
 async function confirmarHold() {
   if (!await DB.persist()) return null;
@@ -5916,17 +6800,21 @@ async function agendar() {
   coletar(); const f = N.f;
   if (N.tol) return registarTolerancia();
   if (!N.bdp && !f.conditions_informed) { $('#f_conditions_informed')?.focus(); return toast('Confirme que o munícipe foi informado de todas as condições do serviço.', 'warn'); }
+  const entFora = N.moradaEnt && N.moradaEnt.nif === digits(f.nif) && N.moradaEnt.lista.some(a => a.fora && normRua(a.morada, false) === normRua(f.morada, false));
+  if (!N.bdp && (foraDoFunchal(f.morada) || entFora)) { $('#f_morada')?.classList.add('bad'); $('#f_morada')?.focus(); return toast('A morada indicada fica fora do concelho do Funchal. Este serviço só é prestado no Funchal: o pedido não pode ser agendado.', 'err', 9000); }
   const falta = validarCampos(f);
   if (falta.length) return toast('Preencha os campos assinalados a vermelho. Estes são de preenchimento obrigatório.', 'warn');
-  const cod = formatarCodigo(f.codigo);
-  if (!cod) { $('#f_codigo').classList.add('bad'); return toast('O código Funchal Alerta não é válido.', 'warn'); }
+  if (f.canal !== CANAL_FA) f.codigo = '';
+  const temCodigo = !!String(f.codigo || '').trim(), cod = temCodigo ? formatarCodigo(f.codigo) : '';
+  if (temCodigo && !cod) { $('#f_codigo').classList.add('bad'); return toast('O código Funchal Alerta não é válido.', 'warn'); }
   const nif = digits(f.nif);
   if (nif.length !== 9 && !await confirmDlg(`O NIF indicado (${esc(f.nif)}) não tem 9 dígitos. Gravar mesmo assim?`, {ok: 'Gravar'})) return;
-  const duplicates = cod !== 'TOLERÂNCIA' && !/^FNC-0+-/.test(cod) ? await DB.query({code: cod, per_page: 200, list: 1}) : {data: []};
+  const duplicates = cod && cod !== 'TOLERÂNCIA' && !/^FNC-0+-/.test(cod) ? await DB.query({code: cod, per_page: 200, list: 1}) : {data: []};
   const dup = duplicates.data.filter(r => r.id !== N.hold && ativo(r));
   if (dup.length && !await confirmDlg(`Já existe um agendamento activo com o código <b>${esc(cod)}</b> (${dup.map(r => `${fmtY(r.data)} ${esc(r.horario)}`).join(', ')}). Agendar mesmo assim?`, {ok: 'Agendar'})) return;
+  if (!String(f.email || '').trim() && !await semEmailDlg(f.telefone)) return;
   const r = await confirmarHold(); if (!r) return;
-  const dados = {nif: nif || f.nif.trim(), nome: f.nome.trim(), telefone: f.telefone.trim(), email: f.email.trim(), morada: f.morada.trim(), freguesia: f.freguesia, objetos: f.objetos.trim(), obs: f.obs.trim(), codigo: cod, dataRegisto: nowStr(), utilizador: Session.login, sid: null, ate: null};
+  const dados = {nif: nif || f.nif.trim(), canal: f.canal || '', nome: f.nome.trim(), telefone: f.telefone.trim(), email: f.email.trim(), morada: f.morada.trim(), freguesia: f.freguesia, objetos: f.objetos.trim(), obs: String(f.obs || '').trim(), codigo: cod || 'Pedido', codigoFA: cod, dataRegisto: nowStr(), utilizador: Session.login, sid: null, ate: null};
   const extras = N.extra.map(id => DB.get('agend', id));
   if (!N.bdp) dados.conditions_informed = f.conditions_informed;
   if (extras.length) dados.grupo = r._c;
@@ -5936,7 +6824,25 @@ async function agendar() {
   N.excecao = '';
   N.done = r.id; N.hold = null; N.extra = []; clearInterval(N.refresh);
   toast('Agendamento registado com sucesso!'); VIEWS.novo(); renderNav();
-  CigmaNotifications.offer(r.id, 'confirmed');
+  notificarMunicipe(r.id, 'confirmed');
+}
+/* depois de agendar, reagendar ou cancelar: com email abre logo «Enviar email» com o modelo correspondente
+   (confirmação, reagendamento ou cancelamento) para rever, editar e confirmar; sem email, só o SMS, se estiver ativo */
+function notificarMunicipe(id, event) {
+  const r = DB.get('agend', id) || {};
+  if (String(r.email || '').trim()) return Session.user?.canSendNotifications ? CigmaEmails.offer(id, event) : CigmaNotifications.offer(id, event);
+  if (DB.d.config.smsAtivo) return CigmaNotifications.offer(id, event, true);
+}
+/* email em falta: avisa que a confirmação não segue por email e deve seguir por SMS */
+function semEmailDlg(telefone) {
+  return new Promise(res => {
+    const m = modal({title: `${ic('alert')}&nbsp; Pedido sem email`, body: `
+      <div class="al warn" style="margin:0">${ic('alert')}<div><b>O campo Email não foi preenchido.</b>Sem email não é possível enviar a confirmação do agendamento por email.</div></div>
+      <p class="mt12" style="margin-bottom:0">Pergunte ao munícipe se tem email. Se não tiver, pode concluir o registo${DB.d.config.smsAtivo ? `: a <b>confirmação deve seguir por SMS</b> para o telefone <b>${esc(telefone || '—')}</b>` : ' sem email'}.</p>`,
+      actions: [{label: 'Indicar o email', onClick: c => { c(); res(false); const el = $('#f_email'); if (el) { el.classList.add('bad'); el.focus(); } }},
+        {label: 'Concluir sem email', cls: 'pri', onClick: c => { c(); res(true); }}]});
+    $('[data-x]', m.ov).addEventListener('click', () => res(false));
+  });
 }
 async function registarTolerancia() {
   const r = await confirmarHold(); if (!r) return;
@@ -5948,16 +6854,31 @@ async function registarTolerancia() {
   toast(`Tolerância registada em ${1 + extra.length} horário(s) de ${fmtY(r.data)}.`); VIEWS.novo(); renderNav();
 }
 async function reservarHorario() {
-  if (!await confirmDlg('Pretende reservar este horário?<br><br>Atenção: qualquer informação escrita no formulário não será guardada.<br><br>Esta ação não configura um agendamento.', {ok: 'Reservar', title: 'Confirmar reserva'})) return;
-  const r = await confirmarHold(); if (!r) return;
-  const agora = nowStr();
-  const extras = N.extra.map(id => DB.get('agend', id));
-  [r, ...extras].forEach(x => { Object.assign(x, {codigo: 'Reserva', utilizador: Session.login, dataRegisto: agora, ate: null}, extras.length ? {grupo: r._c, bdp: N.bdp} : {}); DB.stamp(x); }); DB.save();
-  if (!await DB.persist()) return;
-  N.hold = null; N.extra = []; N.f = {}; clearInterval(N.refresh);
-  const exp = new Date(expiraEm(r));
-  modal({title: 'Reserva efetuada', body: `<p style="margin-top:0">Horário reservado com sucesso!</p><p>Se não efetuar o agendamento dentro de 1 hora, a sua reserva será automaticamente eliminada às <b>${exp.toLocaleTimeString('pt-PT')}</b>.</p><p class="muted" style="margin-bottom:0">Esta ação não configura um agendamento. Para continuar, use «Continuar» nas Reservas ativas, por baixo do calendário.</p>`, actions: [{label: 'OK', cls: 'pri'}]});
-  abrirNovo({novo: true}); UI.view = 'novo'; render();
+  /* a reserva fica válida até às 22h00 de hoje; exige o nome e o contacto da pessoa */
+  const limite = new Date(); limite.setHours(22, 0, 0, 0);
+  if (Date.now() >= limite.getTime()) return toast('As reservas só podem ser feitas até às 22h00. Agende o pedido ou escolha outro dia.', 'warn', 8000);
+  coletar();
+  const m = modal({title: `${ic('clock')}&nbsp; Reservar horário`, body: `
+    <div class="al warn" style="margin-bottom:14px">${ic('alert')}<div><b>Informe o munícipe</b>A reserva mantém-se apenas até às <span style="font-weight:700">22h00 de hoje</span> (${fmtY(hoje())}). Se não for confirmada até lá, é anulada automaticamente e, num próximo contacto, poderá ser necessário escolher outro dia ou horário.</div></div>
+    <div class="fg"><div class="f full"><label>Nome da pessoa *</label><input class="in" id="rvNome" value="${esc(N.f.nome || '')}" maxlength="160" autocomplete="off"></div>
+      <div class="f full"><label>Contacto *</label><input class="in" id="rvTel" value="${esc(N.f.telefone || '')}" maxlength="60" inputmode="tel" placeholder="Telefone ou email"></div></div>
+    <div class="hint mt8">A reserva não configura um agendamento. Os restantes dados do formulário não são guardados. Qualquer utilizador pode dar continuidade ou eliminar a reserva em «Reservas ativas».</div>`,
+    actions: [{label: 'Cancelar'}, {label: 'Reservar até às 22h00', cls: 'pri', icon: 'clock', onClick: async close => {
+      const nome = $('#rvNome', m.ov).value.trim(), contacto = $('#rvTel', m.ov).value.trim();
+      if (!nome || !contacto) { toast('Indique o nome e o contacto da pessoa.', 'warn'); return; }
+      close();
+      const r = await confirmarHold(); if (!r) return;
+      const agora = nowStr();
+      const extras = N.extra.map(id => DB.get('agend', id));
+      [r, ...extras].forEach(x => { Object.assign(x, {codigo: 'Reserva', utilizador: Session.login, dataRegisto: agora, ate: null, reservaNome: nome, reservaContacto: contacto}, extras.length ? {grupo: r._c, bdp: N.bdp} : {}); DB.stamp(x); }); DB.save();
+      if (!await DB.persist()) return;
+      N.hold = null; N.extra = []; N.f = {}; clearInterval(N.refresh);
+      modal({title: 'Reserva efetuada', body: `<div class="al ok" style="margin-bottom:12px">${ic('check')}<div><b>${fmtY(r.data)} · ${esc(horarioTxt(r))}</b>Reservado para ${esc(nome)} (${esc(contacto)}).</div></div>
+        <p style="margin:0 0 8px">A reserva é válida até às <b>22h00 de hoje</b>. Se não for confirmada até lá, é anulada automaticamente.</p>
+        <p class="muted" style="margin:0">Para concluir o agendamento, qualquer utilizador pode usar «Continuar» em «Reservas ativas», por baixo do calendário.</p>`, actions: [{label: 'OK', cls: 'pri'}]});
+      abrirNovo({novo: true}); UI.view = 'novo'; render();
+    }}]});
+  setTimeout(() => $('#rvNome', m.ov)?.focus(), 50);
 }
 async function cancelarNovo() {
   const r = holdAtual();
@@ -5968,27 +6889,29 @@ async function cancelarNovo() {
 async function continuarReserva(id) {
   if (UI.view === 'novo' && !await sairNovo(true)) return;
   await DB.detail(id, true); const r0 = DB.get('agend', id); if (!r0 || r0.codigo !== 'Reserva') return toast('Esta reserva já não existe.', 'warn');
-  const g = grupoDe(r0).filter(x => x.codigo === 'Reserva'); const r = g[0]; const bdp = !!r.bdp;
+  const g = grupoDe(r0).filter(x => x.codigo === 'Reserva'); const r = g[0]; const bdp = !!r.bdp; const quem = {nome: r.reservaNome || '', telefone: r.reservaContacto || ''};
   g.forEach(x => { Object.assign(x, {codigo: 'A agendar', sid: SID, ate: Date.now() + HOLD_MIN * 60e3, grupo: null, bdp: null}); DB.stamp(x); }); DB.save();
   if (!await DB.persist()) return;
   UI.prev = {view: UI.view, params: UI.params}; UI.view = 'novo'; UI.params = {};
-  Object.assign(N, {f: bdp ? {nif: BDP.nif, nome: 'Banco de Portugal', morada: 'Avenida Arriaga', freguesia: 'Sé', objetos: 'Diversos', codigo: '0', telefone: '291 202 470'} : {}, tol: false, tolDia: true, done: null, alterar: false});
+  Object.assign(N, {f: bdp ? {nif: BDP.nif, nome: 'Banco de Portugal', morada: 'Avenida Arriaga', freguesia: 'Sé', objetos: 'Diversos', codigo: '', telefone: '291 202 470'} : quem, tol: false, tolDia: true, done: null, alterar: false});
   abrirNovo({hold: r.id, extra: g.slice(1).map(x => x.id), bdp}); render();
 }
 function novoConcluido() {
   const r = DB.get('agend', N.done);
   if (!r) { N.done = null; return VIEWS.novo(); }
   const tol = estadoDe(r) === 'Tolerância';
-  const resumo = tol ? '' : `Remoção a pedido agendada\nData: ${fmtY(r.data)} (${diaSemana(r.data)})\nHorário: ${horarioTxt(r)}\nCódigo: ${r.codigo}\nNome: ${r.nome}\nMorada: ${r.morada} - ${r.freguesia}\nObjetos: ${r.objetos}`;
+  const resumo = tol ? '' : `Remoção a pedido agendada\nData: ${fmtY(r.data)} (${diaSemana(r.data)})\nHorário: ${horarioTxt(r)}\nPedido n.º: ${numeroPedido(r)}${codigoFA(r) ? `\nCódigo Funchal Alerta: ${codigoFA(r)}` : ''}\nNome: ${r.nome}\nMorada: ${r.morada} - ${r.freguesia}\nObjetos: ${r.objetos}`;
   $('#view').innerHTML = `
     <div class="head"><div><h1 class="h">Novo pedido</h1></div></div>
     <div class="card" style="max-width:760px"><div class="cb">
-      <div class="al ok" style="margin-bottom:16px">${ic('check')}<div><b>${tol ? 'Tolerância registada' : 'Agendamento registado com sucesso!'}</b>${cap(diaSemana(r.data))}, ${fmtY(r.data)} · ${esc(horarioTxt(r))}${tol ? '' : ` · ${esc(r.codigo)}`}</div></div>
-      ${tol ? '' : `<dl class="kv"><dt>Nome</dt><dd>${esc(r.nome)}</dd><dt>NIF</dt><dd>${esc(fmtNif(r.nif))}</dd><dt>Telefone</dt><dd>${esc(r.telefone)}</dd><dt>Morada</dt><dd>${esc(r.morada)} - ${esc(r.freguesia)}</dd><dt>Objetos</dt><dd>${esc(r.objetos)}</dd>${r.obs ? `<dt>Observações</dt><dd>${esc(r.obs)}</dd>` : ''}</dl>`}
+      <div class="al ok" style="margin-bottom:16px">${ic('check')}<div><b>${tol ? 'Tolerância registada' : 'Agendamento registado com sucesso!'}</b>${cap(diaSemana(r.data))}, ${fmtY(r.data)} · ${esc(horarioTxt(r))}${tol ? '' : ` · Pedido n.º <b>${esc(numeroPedido(r))}</b>`}</div></div>
+      ${tol ? '' : `<dl class="kv">${r.canal ? `<dt>Canal</dt><dd>${esc(r.canal)}</dd>` : ''}${codigoFA(r) ? `<dt>Código Funchal Alerta</dt><dd>${esc(codigoFA(r))}</dd>` : ''}<dt>Nome</dt><dd>${esc(r.nome)}</dd><dt>NIF</dt><dd>${esc(fmtNif(r.nif))}</dd><dt>Telefone</dt><dd>${esc(r.telefone)}</dd><dt>Email</dt><dd>${r.email ? esc(r.email) : '<span class="muted">Sem email</span>'}</dd><dt>Morada</dt><dd>${esc(r.morada)} - ${esc(r.freguesia)}</dd><dt>Objetos</dt><dd>${esc(r.objetos)}</dd>${r.obs ? `<dt>Outros detalhes do pedido</dt><dd>${esc(r.obs)}</dd>` : ''}</dl>`}
+      ${!tol && !r.email && DB.d.config.smsAtivo ? `<div class="al warn mt12">${ic('alert')}<div><b>Munícipe sem email</b>A confirmação do agendamento deve seguir por SMS para o telefone <strong>${esc(r.telefone)}</strong>.<div class="mt8"><button class="btn sm pri" id="cSms">Enviar SMS de confirmação</button></div></div></div>` : ''}
       ${avisoFolha(r.data) ? `<div class="al warn mt12">${ic('alert')}<div>${avisoFolha(r.data)}</div></div>` : ''}
       <div class="row mt16">${tol ? '' : `<button class="btn" id="cCopy">${ic('copy')}Copiar resumo</button>`}<button class="btn" id="cAbrir">${ic('file')}Abrir registo</button><span style="flex:1"></span><button class="btn" id="cAgenda">${ic('cal')}Ver na Agenda</button><button class="btn pri" id="cNovo">${ic('plus')}Novo pedido</button></div>
     </div></div>`;
   if ($('#cCopy')) $('#cCopy').onclick = () => copyText(resumo);
+  if ($('#cSms')) $('#cSms').onclick = () => CigmaNotifications.offer(r.id, 'confirmed', true);
   $('#cAbrir').onclick = () => go('reg', {id: r.id});
   if ($('#cAgenda')) $('#cAgenda').onclick = () => go('agenda', {data: r.data});
   $('#cNovo').onclick = () => go('novo', {novo: true});
@@ -5996,18 +6919,87 @@ function novoConcluido() {
 /* painel lateral: pedidos anteriores do NIF, notas, preços, regras */
 function renderNovoSide() {
   const box = $('#nSide'); if (!box) return;
+  if ($('.pgrid.p1')) return renderApoio(box);
   const c = DB.d.config; const n = digits(N.f.nif);
   const ant = N.previousNif === n ? N.previous || [] : [];
+  /* passo 2: os mesmos cartões de apoio do passo 1, na mesma coluna */
+  const apoio = cartoesApoio();
   box.innerHTML = `
-    ${ant.length ? `<div class="card"><div class="ch">${ic('hist')}Pedidos anteriores deste NIF<span class="tag" style="margin-left:4px">${ant.length}</span>${ant[0].morada ? '<span class="sp"></span><button class="btn sm" id="sUsar">Usar dados</button>' : ''}</div><div class="cb mini" style="padding-top:4px;padding-bottom:4px">
-      ${ant.slice(0, 5).map(r => `<a data-reg="${r.id}"><div class="mt">${fmtY(r.data)} · ${esc(r.horario)} ${badge(estadoDe(r))}</div><div class="ms">${esc(r.codigo)} · ${esc(r.objetos)}</div></a>`).join('')}</div></div>` : ''}
-    ${c.txtNotas ? `<div class="card ccond"><div class="ch">${ic('note')}Condições do Serviço</div><div class="cb rich">${richHtml(c.txtNotas)}</div></div>` : ''}
-    <div class="card cprecos"><div class="ch">${ic('euro')}Preços c/IVA · ${esc(c.precoAno)}</div><div class="cb">${tabelaPrecos()}</div></div>
-    ${naoRecolhe('cprecos')}`;
-  if ($('#sUsar')) $('#sUsar').onclick = () => { const a = ant[0]; coletar(); ['nome', 'telefone', 'email', 'morada', 'freguesia'].forEach(k => { if (a[k]) N.f[k] = a[k]; }); renderFormulario(); toast(`Dados preenchidos a partir do pedido de ${fmtY(a.data)}.`); };
+    ${ant.length ? `<div class="card"><div class="ch">${ic('hist')}Pedidos anteriores deste NIF<span class="tag" style="margin-left:4px">${ant.length}</span>${ant[0].nome ? '<span class="sp"></span><button class="btn sm" id="sUsar">Usar dados</button>' : ''}</div><div class="cb mini" style="padding-top:4px;padding-bottom:4px">
+      ${ant.slice(0, 5).map(r => `<a data-reg="${r.id}"><div class="mt">${fmtY(r.data)} · ${esc(r.horario)} ${badge(estadoDe(r))}</div><div class="ms">${esc(refVisivel(r))} · ${esc(r.objetos)}</div></a>`).join('')}</div></div>` : ''}
+    ${apoio.cond}${apoio.precos}${apoio.regras}`;
+  if ($('#sUsar')) $('#sUsar').onclick = () => { const a = ant[0]; coletar(); ['nome', 'telefone', 'email'].forEach(k => { if (a[k]) N.f[k] = a[k]; }); renderFormulario(); toast(`Dados preenchidos a partir do pedido de ${fmtY(a.data)}. Confirme a morada de recolha (sugestões abaixo do campo Morada).`); };
   $$('[data-reg]', box).forEach(el => el.onclick = () => abrirRegistoModal(el.dataset.reg));
   /* ecrãs largos: os preços ficam numa terceira coluna, sempre visível */
-  const np = $('#nPrecos'); if (np) np.innerHTML = `<div class="card"><div class="ch">${ic('euro')}Preços c/IVA · ${esc(c.precoAno)}</div><div class="cb">${tabelaPrecos()}</div></div>${naoRecolhe('')}`;
+  bindApoio(box);
+}
+/* passo 1: coluna de apoio em cartões (condições principais, preços, regras) — os textos completos abrem numa janela */
+const CONDICOES_RESUMO = [
+  {t: 'warn', i: 'alert', x: 'É obrigatória a presença de uma pessoa no local, no dia e hora agendados, para efetuar o pagamento e apoiar a recolha de resíduos pesados ou volumosos.'},
+  {t: 'info', i: 'euro', x: 'Pagamento por Multibanco, no local.'},
+  {t: 'info', i: 'map', x: 'Resíduos colocados o mais perto possível do local onde a viatura vai parar.'},
+  {t: 'neu', i: 'note', x: 'Identifique e quantifique os resíduos: tipos e quantidades exatas («vários sacos» não chega).'},
+  {t: 'neu', i: 'check', x: 'Só são recolhidos os resíduos registados no pedido.'},
+];
+function textoApoio(k) {
+  const c = DB.d.config;
+  return {cond: ['Condições do serviço', c.txtNotas], nao: ['O que não é recolhido', c.txtNaoRecolhe], esp: ['Quantidades e especificidades', c.txtEspecificidades]}[k];
+}
+function abrirTextoApoio(k) {
+  const [t, txt] = textoApoio(k);
+  modal({title: esc(t), wide: true, body: `<div class="rich apoiotxt">${String(txt || '').trim() ? richHtml(txt) : '<span class="muted">Sem texto definido em Preços e regras.</span>'}</div>`, actions: [{label: 'Fechar', cls: 'pri'}]});
+}
+/* cartões de apoio (passos 1 e 2): condições principais, preços, regras */
+function cartoesApoio(cls = '') {
+  const c = DB.d.config; const p = +c.precoPart || 0, e = +c.precoEmp || 0;
+  const regras = [['cond', 'Condições do serviço (completas)'], ['nao', 'O que não é recolhido'], ['esp', 'Quantidades e especificidades']].filter(([k]) => k === 'cond' || String(textoApoio(k)[1] || '').trim());
+  return {
+    cond: `<div class="card apoio"><div class="ach">Antes de agendar</div>
+      <div class="acb">${CONDICOES_RESUMO.map(x => `<div class="cnd ${x.t}"><span class="cic">${ic(x.i)}</span><div>${x.x}</div></div>`).join('')}
+        <button type="button" class="alink" data-apoio="cond">Ver condições completas ${ic('right')}</button></div></div>`,
+    precos: `<div class="card apoio ${cls}" data-cardprecos="${esc(cls)}"><div class="ach">Tabela de preços · ${esc(c.precoAno)}</div>
+      <div class="acb"><table class="prq"><thead><tr><th>Duração</th><th>Particulares</th><th>Empresas</th></tr></thead><tbody>
+        ${['15 minutos', '30 minutos', '45 minutos', '1 hora'].map((t, i) => `<tr><td>${t}</td><td>${euro(p * (i + 1))}</td><td>${euro(e * (i + 1))}</td></tr>`).join('')}</tbody></table>
+        <div class="hint" style="margin:0">Preços com IVA.</div></div></div>`,
+    regras: `<div class="card apoio ${cls}"><div class="ach">Regras e ajuda</div>
+      <div class="acb rl">${regras.map(([k, t]) => `<button type="button" class="rli" data-apoio="${k}"><span class="pl">+</span>${t}</button>`).join('')}
+        ${c.linkOperadores ? `<a class="rli" data-oper href="${esc(c.linkOperadores)}" target="_blank" rel="noopener"><span class="pl">+</span>Operadores de gestão de resíduos ${ic('ext')}</a>` : ''}</div></div>`,
+  };
+}
+const bindApoio = root => {
+  $$('[data-apoio]', root).forEach(b => b.onclick = () => abrirTextoApoio(b.dataset.apoio));
+  $$('[data-oper]', root).forEach(a => a.onclick = ev => { ev.preventDefault(); abrirOperadores(a.getAttribute('href')); });
+};
+/* janela de edição de preços (Preços e regras) */
+function editarPrecos(depois) {
+  const c = DB.d.config;
+  const m = modal({title: `${ic('euro')}&nbsp; Atualizar preços`, body: `<div class="fg">
+    <div class="f full"><label>Ano do preçário</label><input class="in" id="pAno" value="${esc(c.precoAno)}" inputmode="numeric"></div>
+    <div class="f"><label>Preço por 15 min · PARTICULARES (com IVA)</label><input class="in" id="pPart" value="${esc(String(c.precoPart).replace('.', ','))}" inputmode="decimal"></div>
+    <div class="f"><label>Preço por 15 min · EMPRESAS / COMÉRCIO (com IVA)</label><input class="in" id="pEmp" value="${esc(String(c.precoEmp).replace('.', ','))}" inputmode="decimal"></div></div>`,
+    actions: [{label: 'Cancelar'}, {label: 'Gravar', cls: 'pri', icon: 'save', onClick: async close => {
+      const num = v => { const x = parseFloat(String(v).replace(/\s|€/g, '').replace(',', '.')); return isFinite(x) && x > 0 ? x : null; };
+      const p = num($('#pPart', m.ov).value), e = num($('#pEmp', m.ov).value), a = digits($('#pAno', m.ov).value);
+      if (!p || !e) return toast('Tem de ser um número válido.', 'warn');
+      const prices = {precoAno: String(a || c.precoAno), precoPart: p, precoEmp: e};
+      await DB.configure(prices);
+      Object.assign(DB.d.config, prices); close(); toast('Preços atualizados.'); if (depois) depois();
+    }}]});
+}
+/* lista de operadores (Preços e regras e Novo pedido): informação + aviso antes de abrir — só para grandes quantidades ou resíduos que a Câmara não recolhe */
+async function abrirOperadores(link) {
+  if (!link) return;
+  const ok = await confirmDlg(`<p style="margin:0 0 12px;color:var(--muted)">Lista de operadores externos a disponibilizar aos munícipes que necessitem de encaminhar grandes quantidades de resíduos, nomeadamente em situações de despejo de habitações, ou resíduos cuja recolha não é assegurada pelos serviços municipais.</p>
+    <div class="al warn" style="margin:0 0 12px">${ic('alert')}<div><b style="margin:0">Atenção: estas empresas não fazem serviço de recolha.</b></div></div>
+    <p style="margin:0 0 8px">Esta lista <b>não deve ser disponibilizada</b> em situações de <b>poucos resíduos</b> nem para resíduos que <b>podem ser recolhidos pelo serviço de Remoção a Pedido</b>.</p>
+    <p style="margin:0">O munícipe só pode recorrer a estes operadores para <b>grandes quantidades de resíduos</b> (por exemplo, despejo de habitações) ou para <b>resíduos que a Câmara não pode recolher</b>.</p>`,
+    {ok: 'Compreendi, abrir a lista', title: 'Operadores de gestão de resíduos'});
+  if (ok) window.open(link, '_blank', 'noopener');
+}
+function renderApoio(box) {
+  const k = cartoesApoio();
+  box.innerHTML = k.cond + k.precos + k.regras;
+  bindApoio(box);
 }
 function naoRecolhe(cls) {
   const c = DB.d.config;
@@ -6023,13 +7015,13 @@ function tabelaPrecos() {
 async function abrirRegistoModal(id) {
   await DB.detail(id, true);
   const r = DB.get('agend', id); if (!r) return;
-  modal({title: `Registo ${r.id} · ${esc(r.codigo)}`, wide: true, body: fichaKV(r), actions: [{label: 'Fechar', cls: 'pri'}]});
+  modal({title: numeroPedido(r) ? `Pedido n.º ${esc(numeroPedido(r))}` : `Registo ${r.id} · ${esc(refVisivel(r))}`, wide: true, body: fichaKV(r), actions: [{label: 'Fechar', cls: 'pri'}]});
 }
 function fichaKV(r) {
   return `<dl class="kv" style="grid-template-columns:150px 1fr">
-    <dt>Estado</dt><dd>${badge(estadoDe(r))}</dd><dt>Data</dt><dd>${fmtY(r.data)} · ${esc(r.horario)}</dd><dt>Código</dt><dd>${esc(r.codigo)}</dd>
+    <dt>Estado</dt><dd>${badge(estadoDe(r))}</dd><dt>Data</dt><dd>${fmtY(r.data)} · ${esc(r.horario)}</dd><dt>N.º do pedido</dt><dd>${esc(numeroPedido(r)) || '—'}</dd>${r.canal ? `<dt>Canal</dt><dd>${esc(r.canal)}</dd>` : ''}${codigoFA(r) ? `<dt>Código Funchal Alerta</dt><dd>${esc(codigoFA(r))}</dd>` : ''}
     <dt>Nome</dt><dd>${esc(r.nome)}</dd><dt>NIF</dt><dd>${esc(fmtNif(r.nif))}</dd><dt>Telefone</dt><dd>${esc(r.telefone)}</dd><dt>Email</dt><dd>${esc(r.email)}</dd>
-    <dt>Morada</dt><dd>${esc(r.morada)}${r.freguesia ? ' - ' + esc(r.freguesia) : ''}</dd><dt>Objetos</dt><dd>${esc(r.objetos)}</dd><dt>Observações</dt><dd>${esc(r.obs)}</dd>
+    <dt>Morada</dt><dd>${esc(r.morada)}${r.freguesia ? ' - ' + esc(r.freguesia) : ''}</dd><dt>Objetos</dt><dd>${esc(r.objetos)}</dd>${r.obs ? `<dt>Outros detalhes do pedido</dt><dd>${esc(r.obs)}</dd>` : ''}
     <dt>Serviço efetuado?</dt><dd>${esc(r.servico)}</dd><dt>Motivo</dt><dd>${esc(r.motivo)}</dd><dt>Data do registo</dt><dd>${fmtDTs(r.dataRegisto)}</dd><dt>Utilizador</dt><dd>${esc(r.utilizador)}</dd></dl>
     ${r.historico ? `<div class="lbl mt12">Histórico</div><div class="hist">${esc(r.historico)}</div>` : ''}`;
 }
@@ -6056,24 +7048,25 @@ async function consultaFiltrar() {
 /* vista Lista da Agenda (antiga Consulta) */
 function agendaLista() {
   $('#agBody').innerHTML = `
-  <div class="card">
+  <div class="agl"><div class="card aglc">
     <div class="ch"><span class="tag" id="cqTipo"></span><span id="cqDia"></span><span class="sp"></span>
       <select class="in" id="cqPer" style="width:auto;min-height:32px"><option value="todos">Todas as datas</option><option value="futuros" ${CQ.periodo === 'futuros' ? 'selected' : ''}>De hoje em diante</option><option value="passados" ${CQ.periodo === 'passados' ? 'selected' : ''}>Anteriores a hoje</option></select>
       <button class="btn sm" id="cqCsv">${ic('down')}CSV</button><button class="btn sm" id="cqPdf">${ic('pdf')}PDF</button></div>
     <div class="ch" id="cqChips"></div>
     <div id="cqRes"></div>
-  </div>`;
+  </div></div>`;
+  ajustarAgenda();
   $('#cqPer').onchange = e => { CQ.periodo = e.target.value; CQ.page = 1; renderCRes(); };
   const exportRows = async () => (await consultaFiltrar()).rows;
-  const cols = [['id', 'ID'], ['data', 'DATA'], ['horario', 'HORÁRIO'], ['codigo', 'CÓDIGO'], ['estado', 'ESTADO'], ['nome', 'NOME'], ['nif', 'NIF'], ['telefone', 'TELEFONE'], ['email', 'EMAIL'], ['morada', 'MORADA'], ['freguesia', 'FREGUESIA'], ['objetos', 'OBJETOS PARA RECOLHA'], ['obs', 'OBSERVAÇÕES'], ['dataRegisto', 'DATA DO REGISTO'], ['utilizador', 'UTILIZADOR'], ['servico', 'SERVIÇO EFETUADO?'], ['motivo', 'MOTIVO'], ['historico', 'HISTÓRICO']];
-  $('#cqCsv').onclick = async () => download(`remocoes_consulta_${hoje()}.csv`, toCSV(await exportRows(), cols.map(([k, l]) => ({label: l, get: r => k === 'estado' ? estadoDe(r) : k === 'data' ? fmtY(r.data) : k === 'dataRegisto' ? fmtDTs(r.dataRegisto) : r[k]}))), 'text/csv;charset=utf-8');
+  const cols = [['id', 'ID'], ['data', 'DATA'], ['horario', 'HORÁRIO'], ['numero', 'N.º PEDIDO'], ['canal', 'CANAL'], ['codigoFA', 'CÓDIGO FUNCHAL ALERTA'], ['estado', 'ESTADO'], ['nome', 'NOME'], ['nif', 'NIF'], ['telefone', 'TELEFONE'], ['email', 'EMAIL'], ['morada', 'MORADA'], ['freguesia', 'FREGUESIA'], ['objetos', 'OBJETOS PARA RECOLHA'], ['obs', 'OUTROS DETALHES'], ['dataRegisto', 'DATA DO REGISTO'], ['utilizador', 'UTILIZADOR'], ['servico', 'SERVIÇO EFETUADO?'], ['ordemTrabalho', 'N.º ORDEM DE TRABALHO'], ['motivo', 'MOTIVO'], ['historico', 'HISTÓRICO']];
+  $('#cqCsv').onclick = async () => download(`remocoes_consulta_${hoje()}.csv`, toCSV(await exportRows(), cols.map(([k, l]) => ({label: l, get: r => k === 'estado' ? estadoDe(r) : k === 'data' ? fmtY(r.data) : k === 'dataRegisto' ? fmtDTs(r.dataRegisto) : k === 'numero' ? numeroPedido(r) : k === 'codigoFA' ? codigoFA(r) : r[k]}))), 'text/csv;charset=utf-8');
   $('#cqPdf').onclick = async () => {
     const rows = await exportRows();
     if (!rows.length) return toast('Não existem registos para exportar.', 'warn');
     const filtros = [CQ.q ? `Pesquisa: ${CQ.q}` : 'Todos os registos', CQ.estado ? `Estado: ${CQ.estado}` : '', CQ.periodo !== 'todos' ? (CQ.periodo === 'futuros' ? 'De hoje em diante' : 'Anteriores a hoje') : ''].filter(Boolean).join(' · ');
     const pdf = pdfTabela({titulo: 'Remoções a Pedido · Consulta', subtitulo: `${filtros} · ${rows.length} registo${rows.length === 1 ? '' : 's'} · Gerado em ${fmtDT(nowStr())} por ${Session.login || '—'}`,
-      cols: [{l: 'Data', w: 52, g: r => fmtY(r.data)}, {l: 'Horário', w: 56, g: r => r.horario}, {l: 'Código', w: 78, g: r => r.codigo}, {l: 'Nome', w: 150, g: r => r.nome}, {l: 'NIF', w: 52, g: r => r.nif},
-        {l: 'Morada', w: 170, g: r => [r.morada, r.freguesia].filter(Boolean).join(' - ')}, {l: 'Objetos', w: 160, g: r => r.objetos}, {l: 'Estado', w: 66, g: r => estadoDe(r)}], rows});
+      cols: [{l: 'Data', w: 52, g: r => fmtY(r.data)}, {l: 'Horário', w: 56, g: r => r.horario}, {l: 'N.º pedido', w: 78, g: r => [refVisivel(r), numeroPedido(r) ? codigoFA(r) : ''].filter(Boolean).join(' · ')}, {l: 'Nome', w: 150, g: r => r.nome}, {l: 'NIF', w: 52, g: r => r.nif},
+        {l: 'Morada', w: 170, g: r => [r.morada, r.freguesia].filter(Boolean).join(' - ')}, {l: 'Objetos', w: 160, g: r => [r.objetos, r.obs].map(v => String(v || '').trim()).filter(Boolean).join(', ')}, {l: 'Estado', w: 66, g: r => estadoDe(r)}], rows});
     download(`remocoes_consulta_${hoje()}.pdf`, new Blob([pdf], {type: 'application/pdf'}));
   };
   renderCRes();
@@ -6094,8 +7087,8 @@ async function renderCRes() {
   const pages = result.meta.last_page; if (CQ.page > pages) { CQ.page = pages; return renderCRes(); }
   const ini = (CQ.page - 1) * PAGE; const pg = rows;
   $('#cqRes').innerHTML = !rows.length ? `<div class="empty"><b>Nenhum resultado encontrado</b>Verifique o NIF, a referência ou a data indicada.</div>` : `
-    <div class="tw"><table class="t"><thead><tr><th>Data</th><th>Horário</th><th>Código</th><th>Nome</th><th>NIF</th><th>Morada</th><th>Objetos</th><th>Estado</th></tr></thead><tbody>
-    ${pg.map(r => `<tr class="cl" data-reg="${r.id}"><td class="num"><b>${fmtY(r.data)}</b></td><td class="num mut">${esc(r.horario)}</td><td class="num">${esc(r.codigo === 'Reserva' ? '' : r.codigo)}</td><td class="wrap" title="${esc(r.nome)}">${esc(r.nome)}</td><td class="num mut">${esc(r.nif)}</td>
+    <div class="tw"><table class="t"><thead><tr><th>Data</th><th>Horário</th><th>N.º pedido</th><th>Nome</th><th>NIF</th><th>Morada</th><th>Objetos</th><th>Estado</th></tr></thead><tbody>
+    ${pg.map(r => `<tr class="cl" data-reg="${r.id}"><td class="num"><b>${fmtY(r.data)}</b></td><td class="num mut">${esc(r.horario)}</td><td class="num">${esc(refVisivel(r))}${faHint(r)}</td><td class="wrap" title="${esc(r.nome)}">${esc(r.nome)}</td><td class="num mut">${esc(r.nif)}</td>
       <td class="wrap" title="${esc(r.morada)}">${esc([r.morada, r.freguesia].filter(Boolean).join(' - '))}</td><td class="wrap mut" title="${esc(r.objetos)}">${esc(r.objetos)}</td><td>${badge(estadoDe(r))}</td></tr>`).join('')}</tbody></table></div>
     <div class="pager"><span>${ini + 1} - ${Math.min(ini + PAGE, result.meta.total)} de ${result.meta.total} resultados</span>
       <span class="row" style="gap:6px"><button class="btn sm" id="pgPrev" ${CQ.page <= 1 ? 'disabled' : ''}>${ic('left')}</button>
@@ -6118,7 +7111,7 @@ window.addEventListener('resize', debounce(() => { if (UI.view === 'agenda' && A
    REGISTO (ficha): editar dados, reagendar, cancelar, validar
    ===================================================================== */
 const R = {rec: null, editing: false, dirty: false, baseM: 0, warned: false};
-const RF = [['nif', 'NIF'], ['codigo', 'Código Funchal Alerta'], ['nome', 'Nome'], ['telefone', 'Telefone'], ['email', 'Email'], ['morada', 'Morada'], ['freguesia', 'Freguesia'], ['objetos', 'Objetos para recolha'], ['obs', 'Observações']];
+const RF = [['nif', 'NIF'], ['canal', 'Canal'], ['codigo', 'Código Funchal Alerta'], ['nome', 'Nome'], ['telefone', 'Telefone'], ['email', 'Email'], ['morada', 'Morada'], ['freguesia', 'Freguesia'], ['objetos', 'Objetos para recolha'], ['obs', 'Outros detalhes do pedido']];
 VIEWS.reg = function () {
   const r = R.rec = R.rec ? DB.get('agend', R.rec.id) : null;
   if (!r) { $('#view').innerHTML = `<div class="empty"><b>Registo não encontrado</b>Pode ter sido eliminado.</div>`; return; }
@@ -6129,7 +7122,7 @@ VIEWS.reg = function () {
   const prev = UI.prev && UI.prev.view !== 'reg' ? UI.prev : {view: 'consulta'};
   const nomesV = {pedidos: 'Pedidos', consulta: 'Agenda', agenda: 'Agenda', novo: 'Novo pedido'};
   $('#view').innerHTML = `
-  <div class="phead"><button class="btn ghost" id="rBack">${ic('left')}${esc(nomesV[prev.view] || 'Voltar')}</button><span class="idn">${esc(r.codigo === 'Reserva' || r.codigo === 'A agendar' ? 'Registo ' + r.id : r.codigo)}</span>${badge(e)}${R.editing ? '<span class="ed">Em edição</span>' : ''}<span class="sp"></span>
+  <div class="phead"><button class="btn ghost" id="rBack">${ic('left')}${esc(nomesV[prev.view] || 'Voltar')}</button><span class="idn">${esc(r.codigo === 'Reserva' || r.codigo === 'A agendar' ? 'Registo ' + r.id : numeroPedido(r) ? 'Pedido n.º ' + numeroPedido(r) : refVisivel(r))}</span>${badge(e)}${R.editing ? '<span class="ed">Em edição</span>' : ''}<span class="sp"></span>
     ${!R.editing && podeAlterar ? `<button class="btn" id="rEdit" ${lock ? 'disabled' : ''}>${ic('edit')}Editar dados</button><button class="btn" id="rReag" ${lock ? 'disabled' : ''}>${ic('repeat')}Reagendar</button><button class="btn dan" id="rCanc" ${lock ? 'disabled' : ''}>${ic('x')}Cancelar</button>` : ''}
     ${meuRes ? `<button class="btn pri" id="rCont">Continuar agendamento</button><button class="btn dan" id="rDelRes">${ic('trash')}Eliminar reserva</button>` : ''}
     ${e === 'Tolerância' && r.data >= h ? `<button class="btn dan" id="rDelTol">${ic('trash')}Remover tolerância</button>` : ''}
@@ -6141,21 +7134,22 @@ VIEWS.reg = function () {
       <div class="card"><div class="ch">${ic('user')}Dados do pedido</div><div class="cb">
         <fieldset id="rFs" ${R.editing ? '' : 'disabled'}><div class="fg">
           ${RF.map(([k, l]) => {
-            const v = r[k] ?? '';
+            const v = k === 'codigo' ? codigoFA(r) : r[k] ?? '';
             const full = ['nome', 'objetos', 'obs'].includes(k) ? 'full' : '';
-            const ctl = k === 'freguesia' ? `<select class="in" id="r_${k}"><option value=""></option>${FREGUESIAS.concat(v && !FREGUESIAS.includes(v) ? [v] : []).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
+            const ctl = k === 'canal' ? selCanal('r_canal', v) : k === 'freguesia' ? `<select class="in" id="r_${k}"><option value=""></option>${FREGUESIAS.concat(v && !FREGUESIAS.includes(v) ? [v] : []).map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
               : k === 'objetos' || k === 'obs' ? `<textarea class="in" id="r_${k}" rows="${k === 'objetos' ? 3 : 2}">${esc(v)}</textarea>` : `<input class="in" id="r_${k}" value="${esc(v)}">`;
-            return `<div class="f ${full}"><label for="r_${k}">${l}</label>${ctl}</div>`; }).join('')}
+            const oculto = (k === 'codigo' && !codigoFA(r) && !(R.editing && r.canal === CANAL_FA)) || (k === 'obs' && !String(r.obs || '').trim()) ? 'hidden' : '';
+            return `<div class="f ${full}" ${oculto}><label for="r_${k}">${l}</label>${ctl}</div>`; }).join('')}
         </div></fieldset></div></div>
     </div>
     <aside class="pside">
       <div class="card"><div class="ch">${ic('cal')}Agendamento</div><div class="cb"><dl class="kv">
         <dt>Data</dt><dd><b>${cap(diaSemana(r.data))}, ${fmtY(r.data)}</b></dd><dt>Horário</dt><dd><b>${esc(horarioTxt(r))}</b>${grupoDe(r).length > 1 ? `<div class="hint" style="margin:0">${r.nif === BDP.nif ? 'Banco de Portugal · ' : ''}${grupoDe(r).filter(x => x.data === r.data).length} horários</div>` : ''}</dd><dt>Estado</dt><dd>${badge(e)}${e === 'Reservado' ? ` <span class="hint" style="display:inline" data-exp="${expiraEm(r)}"></span>` : ''}</dd>
-        <dt>Serviço efetuado?</dt><dd>${esc(r.servico) || '<span class="muted">—</span>'}</dd><dt>Motivo</dt><dd>${esc(r.motivo) || '<span class="muted">—</span>'}</dd>
+        <dt>Serviço efetuado?</dt><dd>${esc(r.servico) || '<span class="muted">—</span>'}</dd>${r.ordemTrabalho ? `<dt>N.º da Ordem de Trabalho</dt><dd><b>${esc(r.ordemTrabalho)}</b></dd>` : ''}<dt>Motivo</dt><dd>${esc(r.motivo) || '<span class="muted">—</span>'}</dd>
         <dt>Data do registo</dt><dd>${fmtDTs(r.dataRegisto) || '—'}</dd><dt>Utilizador</dt><dd>${esc(utilizadorNome(r.utilizador)) || '—'}</dd><dt>ID</dt><dd class="muted">${r.id}${r._acc ? ' · importado do Access' : ''}</dd></dl>
         ${['Agendado', 'Realizado', 'Não realizado'].includes(e) && r.data <= h ? `<div class="row mt12"><button class="btn sm" id="rVal">${ic('check')}Validar serviço</button></div>` : ''}
       </div></div>
-      ${r._request_id ? `<div class="card"><div class="ch">Notificações<span class="sp"></span><button class="btn sm" id="rNotify">SMS</button>${Session.user?.canSendNotifications ? '<button class="btn sm" id="rEmail">Email</button>' : ''}</div><div class="cb" id="requestNotifications">A carregar notificações…</div></div>` : ''}
+      ${r._request_id ? `<div class="card"><div class="ch">Notificações<span class="sp"></span>${DB.d.config.smsAtivo ? '<button class="btn sm" id="rNotify">SMS</button>' : ''}${Session.user?.canSendNotifications ? '<button class="btn sm" id="rEmail">Email</button>' : ''}</div><div class="cb" id="requestNotifications">A carregar notificações…</div></div>` : ''}
       <div class="card"><div class="ch">${ic('hist')}Histórico</div><div class="cb"><div class="hist">${esc(r.historico) || 'Sem registos.'}</div></div></div>
     </aside>
   </div>`;
@@ -6177,20 +7171,23 @@ VIEWS.reg = function () {
     $$('#rFs .in').forEach(el => el.addEventListener('input', () => { R.dirty = true; el.classList.remove('bad'); }));
     $('#r_telefone').addEventListener('input', e => { const v = fmtTel(e.target.value); if (v !== e.target.value && e.target.selectionStart === e.target.value.length) e.target.value = v; });
     $('#r_codigo').addEventListener('blur', e => { const c = formatarCodigo(e.target.value); if (c) e.target.value = c; });
+    $('#r_canal').addEventListener('change', e => { $('#r_codigo').closest('.f').hidden = !(e.target.value === CANAL_FA || codigoFA(r)); });
   }
   tickExp();
 };
 async function gravarEdicao() {
   const r = DB.get('agend', R.rec.id); const o = {};
   RF.forEach(([k]) => o[k] = $('#r_' + k).value.trim());
-  const obrig = {nome: 'Nome', nif: 'NIF', telefone: 'Telefone', morada: 'Morada', freguesia: 'Freguesia', objetos: 'Objetos para recolha', codigo: 'Código Funchal Alerta'};
+  const obrig = {nome: 'Nome', nif: 'NIF', telefone: 'Telefone', morada: 'Morada', freguesia: 'Freguesia', objetos: 'Objetos para recolha'};
   const falta = Object.keys(obrig).filter(k => !o[k]);
   if (falta.length) { falta.forEach(k => $('#r_' + k).classList.add('bad')); return toast('Preencha os seguintes campos obrigatórios: ' + falta.map(k => obrig[k]).join(', ') + '.', 'warn'); }
-  o.codigo = formatarCodigo(o.codigo); if (!o.codigo) { $('#r_codigo').classList.add('bad'); return toast('O código Funchal Alerta não é válido.', 'warn'); }
+  if (o.canal !== CANAL_FA && !codigoFA(r)) o.codigo = '';
+  const fa = o.codigo ? formatarCodigo(o.codigo) : ''; delete o.codigo;
+  if ($('#r_codigo').value.trim() && !fa) { $('#r_codigo').classList.add('bad'); return toast('O código Funchal Alerta não é válido.', 'warn'); }
   if (/^\d[\d ]+$/.test(o.nif)) o.nif = digits(o.nif);
-  const mud = RF.filter(([k]) => String(r[k] ?? '') !== o[k]).map(([, l]) => l);
+  const mud = RF.filter(([k]) => k === 'codigo' ? codigoFA(r) !== fa : String(r[k] ?? '') !== o[k]).map(([, l]) => l);
   if (!mud.length) { DB.releaseLock('agend:' + r.id); R.editing = false; R.dirty = false; return VIEWS.reg(); }
-  grupoAtivo(r).forEach(x => { Object.assign(x, o); addHist(x, `Dados editados em ${tsH()} por ${Session.login} (${mud.join(', ')})`); DB.stamp(x); }); DB.save();
+  grupoAtivo(r).forEach(x => { Object.assign(x, o, {codigoFA: fa, codigo: fa || numeroPedido(x) || 'Pedido'}); addHist(x, `Dados editados em ${tsH()} por ${Session.login} (${mud.join(', ')})`); DB.stamp(x); }); DB.save();
   if (!await DB.persist()) return; await DB.releaseLock('agend:' + r.id); R.editing = false; R.dirty = false;
   toast('Alterações gravadas com sucesso.'); VIEWS.reg();
   CigmaNotifications.offer(r.id, 'information');
@@ -6201,7 +7198,7 @@ function reagendar(r) {
   const g = grupoAtivo(r); const bloco = g.length > 1 ? {horarios: g.map(x => x.horario), nome: r.nif === BDP.nif ? 'Banco de Portugal' : 'Pedido'} : null;
   const gIds = g.map(x => x.id); const atual = bloco ? intervalo(bloco.horarios) : r.horario;
   const st = {mes: r.data >= hoje() ? r.data.slice(0, 7) : hoje().slice(0, 7), dia: null, holds: []};
-  const m = modal({title: `${ic('repeat')}&nbsp; Reagendar · ${esc(r.codigo)}`, wide: true, dismiss: false, body: '<div id="rgBox"></div>',
+  const m = modal({title: `${ic('repeat')}&nbsp; Reagendar · ${esc(refVisivel(r))}`, wide: true, dismiss: false, body: '<div id="rgBox"></div>',
     actions: [{label: 'Cancelar', onClick: close => { soltar(); close(); }}, {spacer: true}, {label: 'Gravar reagendamento', cls: 'pri', icon: 'save', onClick: close => gravar(close)}]});
   const box = $('#rgBox', m.ov);
   function soltar() { st.holds.forEach(id => { if (DB.get('agend', id)) DB.remove('agend', id); }); st.holds = []; }
@@ -6248,14 +7245,14 @@ function reagendar(r) {
     toast('Reagendamento concluído com sucesso!');
     if (avisoAnt) modal({title: `${ic('alert')}&nbsp; Folha de serviço`, body: `<p style="margin:0">${avisoAnt.replace('Se continuar, terá', 'Terá')}</p>`, actions: [{label: 'OK', cls: 'pri'}]});
     VIEWS.reg();
-    CigmaNotifications.offer(r.id, 'rescheduled');
+    notificarMunicipe(r.id, 'rescheduled');
   }
   draw();
 }
 /* registos activos do mesmo pedido (Banco de Portugal: 4 horários) */
 function grupoAtivo(r) { const g = grupoDe(r).filter(x => x.id === r.id || (ativo(x) && x.data === r.data)); return g.length ? g : [r]; }
 function cancelarRegisto(r) {
-  const m = modal({title: `${ic('x')}&nbsp; Cancelar pedido · ${esc(r.codigo)}`, body: `
+  const m = modal({title: `${ic('x')}&nbsp; Cancelar pedido · ${esc(refVisivel(r))}`, body: `
     <p style="margin-top:0">${fmtY(r.data)} · ${esc(horarioTxt(r))} · ${esc(r.nome)}</p>
     <div class="lbl">Tipo de cancelamento</div>
     <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">${TIPOS_CANCEL.map((t, i) => `<label class="chk"><input type="radio" name="tc" value="${esc(t)}" ${i === 0 ? '' : ''}>${esc(t)}</label>`).join('')}</div>
@@ -6267,29 +7264,41 @@ function cancelarRegisto(r) {
       if (t === 'Outro' && !mot) return toast('Indique o motivo do cancelamento.', 'warn');
       grupoAtivo(DB.get('agend', r.id)).forEach(cur => { cur.motivo = mot; cur.servico = t; addHist(cur, `Registo atualizado em ${tsH()} por ${Session.login}. Motivo: ${t}${mot ? ' - ' + mot : ''}`); DB.stamp(cur); }); DB.save();
       if (!await DB.persist()) return; close(); toast('Pedido cancelado com sucesso. O horário voltou a ficar disponível.'); VIEWS.reg();
-      CigmaNotifications.offer(r.id, 'cancelled');
+      notificarMunicipe(r.id, 'cancelled');
     }}]});
 }
 function validarRegisto(r, depois) {
-  const m = modal({title: `${ic('check')}&nbsp; Serviço efetuado? · ${esc(r.codigo)}`, body: `
+  const m = modal({title: `${ic('check')}&nbsp; Serviço efetuado? · ${esc(refVisivel(r))}`, body: `
     <p style="margin-top:0">${fmtY(r.data)} · ${esc(r.horario)} · ${esc(r.nome)}<br><span class="muted">${esc(r.morada)}${r.freguesia ? ' - ' + esc(r.freguesia) : ''}</span></p>
     <div class="f"><label>Serviço efetuado?</label><select class="in" id="vEst"><option value=""></option><option ${r.servico === 'Sim' ? 'selected' : ''}>Sim</option><option ${r.servico === 'Não' ? 'selected' : ''}>Não</option></select></div>
+    <div class="f mt12" id="vOtF"><label>N.º da Ordem de Trabalho <span class="muted" style="font-weight:400">(obrigatório quando é «Sim»)</span></label><input class="in" id="vOt" maxlength="40" value="${esc(r.ordemTrabalho || '')}"></div>
     <div class="f mt12"><label>Motivo <span class="muted" style="font-weight:400">(obrigatório quando é «Não»)</span></label><textarea class="in" id="vMot" rows="3">${esc(r.servico === 'Sim' || r.servico === 'Não' || !r.servico ? r.motivo : '')}</textarea></div>`,
     actions: [{label: 'Fechar'}, {label: 'Validar', cls: 'pri', icon: 'check', onClick: async close => {
-      const est = $('#vEst', m.ov).value, mot = $('#vMot', m.ov).value.trim();
+      const est = $('#vEst', m.ov).value, mot = $('#vMot', m.ov).value.trim(), ot = $('#vOt', m.ov).value.trim();
       if (est === 'Não' && !mot) return toast("Tem de indicar um motivo quando o estado é 'Não'.", 'warn');
-      if (!await gravarValidacao(r.id, est, mot)) return; close(); depois && depois();
+      if (est === 'Sim' && !ot) return toast('Indique o N.º da Ordem de Trabalho.', 'warn');
+      if (!await gravarValidacao(r.id, est, mot, ot)) return; close(); depois && depois();
     }}]});
-  const sync = () => { const no = $('#vEst', m.ov).value === 'Não'; $('#vMot', m.ov).closest('.f').style.opacity = no || $('#vMot', m.ov).value ? 1 : .6; };
+  const sync = () => { const no = $('#vEst', m.ov).value === 'Não'; $('#vMot', m.ov).closest('.f').style.opacity = no || $('#vMot', m.ov).value ? 1 : .6; $('#vOtF', m.ov).style.display = $('#vEst', m.ov).value === 'Sim' ? '' : 'none'; };
   $('#vEst', m.ov).onchange = sync; sync();
 }
-async function gravarValidacao(id, est, mot) {
+/* N.º da Ordem de Trabalho: pedido ao validar «Sim» */
+async function pedirOrdemTrabalho(r) {
+  const ot = await promptDlg('Serviço efetuado', `N.º da Ordem de Trabalho · ${esc(refVisivel(r))}`, r.ordemTrabalho || '');
+  if (ot === null) return null;
+  const v = String(ot).trim();
+  if (!v) { toast('Indique o N.º da Ordem de Trabalho.', 'warn'); return null; }
+  if (v.length > 40) { toast('O N.º da Ordem de Trabalho tem no máximo 40 caracteres.', 'warn'); return null; }
+  return v;
+}
+async function gravarValidacao(id, est, mot, ot) {
   const r = DB.get('agend', id); if (!r) return;
   const g = grupoDe(r).filter(x => x.data === r.data && !/^cancelad|^outro$/i.test(x.servico || ''));
+  const novaOt = est === 'Sim' ? String(ot ?? r.ordemTrabalho ?? '') : est === '' ? '' : null;
   (g.length ? g : [r]).forEach(cur => {
-    if (String(cur.servico || '') === est && String(cur.motivo || '') === mot) return;
-    cur.servico = est; cur.motivo = mot;
-    addHist(cur, est ? `Serviço efetuado: ${est}${mot ? ' - ' + mot : ''} (validado em ${tsH()} por ${Session.login})` : `Validação do serviço anulada em ${tsH()} por ${Session.login}`);
+    if (String(cur.servico || '') === est && String(cur.motivo || '') === mot && (novaOt === null || String(cur.ordemTrabalho || '') === novaOt)) return;
+    cur.servico = est; cur.motivo = mot; if (novaOt !== null) cur.ordemTrabalho = novaOt;
+    addHist(cur, est ? `Serviço efetuado: ${est}${mot ? ' - ' + mot : ''}${est === 'Sim' && novaOt ? ' · N.º da Ordem de Trabalho: ' + novaOt : ''} (validado em ${tsH()} por ${Session.login})` : `Validação do serviço anulada em ${tsH()} por ${Session.login}`);
     DB.stamp(cur);
   });
   DB.save(); const saved = await DB.persist();
@@ -6319,10 +7328,12 @@ VIEWS.agenda = function () {
   const d0 = dOf(AG.data); if (p.data || p.modo === 'dia') { AG.y = d0.getFullYear(); AG.m = d0.getMonth(); }
   syncPageUrl();
   $('#view').innerHTML = `
-  <div class="head"><div><h1 class="h">Agenda</h1><div class="sub">${AG.modo === 'dia' ? 'Consulte o dia, valide os serviços efetuados e imprima a folha de serviço.' : AG.modo === 'mes' ? 'Ocupação dos 6 horários diários. Clique num dia para o abrir.' : 'Pesquise por NIF, referência (FNC-XXX-XX), data (dd/mm/aaaa) ou por nome, morada e objetos.'}</div></div>
-    <div class="row"><div class="ig" style="width:330px;max-width:100%"><input class="in" id="agQ" type="search" placeholder="Pesquisar: NIF, FNC-…, dd/mm/aaaa ou nome" value="${esc(CQ.q)}" autocomplete="off"></div>
-      <div class="chips"><button class="chipb ${AG.modo === 'dia' ? 'on' : ''}" data-am="dia">${ic('truck')}Dia</button><button class="chipb ${AG.modo === 'mes' ? 'on' : ''}" data-am="mes">${ic('cal')}Mês</button><button class="chipb ${AG.modo === 'lista' ? 'on' : ''}" data-am="lista">${ic('search')}Lista</button></div>
-      <button class="btn pri" id="agNovo">${ic('plus')}Novo pedido</button></div></div>
+  <div class="head aghead">
+    <div><h1 class="h">Agenda</h1><div class="sub">Gestão de serviços e agendamentos</div></div>
+    <div class="agbar"><div class="agsrch">${ic('search')}<input class="in" id="agQ" type="search" placeholder="Pesquisar: n.º pedido, NIF, FNC-…, dd/mm/aaaa, nome, morada ou objetos" value="${esc(CQ.q)}" autocomplete="off"></div>
+      <button class="btn pri" id="agNovo">${ic('plus')}Novo pedido</button></div>
+    <div class="chips agtabs" role="tablist"><button class="chipb ${AG.modo === 'dia' ? 'on' : ''}" data-am="dia" role="tab">${ic('truck')}Dia</button><button class="chipb ${AG.modo === 'mes' ? 'on' : ''}" data-am="mes" role="tab">${ic('cal')}Mês</button><button class="chipb ${AG.modo === 'lista' ? 'on' : ''}" data-am="lista" role="tab">${ic('search')}Lista</button></div></div>
+  <div class="agtop ${AG.modo === 'lista' ? 'full' : ''}"><div class="agcell"></div></div>
   <div id="agBody"></div>`;
   $$('[data-am]').forEach(b => b.onclick = () => go('agenda', {modo: b.dataset.am, data: AG.data, ...(b.dataset.am === 'lista' ? {q: CQ.q, estado: CQ.estado, periodo: CQ.periodo, page: CQ.page} : {})}));
   $('#agNovo').onclick = () => go('novo', {novo: true});
@@ -6334,66 +7345,83 @@ VIEWS.agenda = function () {
   }, 250);
   $('#agQ').onkeydown = e => { if (e.key === 'Escape') { e.target.value = ''; CQ.q = ''; CQ.page = 1; if (AG.modo === 'lista') { AG.modo = 'dia'; VIEWS.agenda(); } } };
   if (AG.modo === 'mes') agendaMes(); else if (AG.modo === 'lista') agendaLista(); else agendaDia();
-  ajustarCabecalho();
+  ajustarCabecalho(); alinharPesquisaAgenda();
 };
 async function agendaDia() {
   syncPageUrl();
-  const requestedDate = AG.data; await Promise.all([DB.range(requestedDate, requestedDate, true), DB.printDate(requestedDate)]); if (UI.view !== 'agenda' || AG.modo !== 'dia' || requestedDate !== AG.data || !$('#agBody')) return;
+  const requestedDate = AG.data; const mIni = requestedDate.slice(0, 8) + '01', mFim = ymd(new Date(+requestedDate.slice(0, 4), +requestedDate.slice(5, 7), 0));
+  await Promise.all([DB.range(requestedDate, requestedDate, true), DB.printDate(requestedDate), DB.range(mIni, mFim)]); if (UI.view !== 'agenda' || AG.modo !== 'dia' || requestedDate !== AG.data || !$('#agBody')) return;
   const s = AG.data, h = hoje(); const L = linhasFolha(s); const pv = {length: DB.metadata.pending_count || 0};
   const diasPv = (DB.metadata.pending || []).map(row => [row.data, row.count]);
   const imps = DB.all('impressoes').filter(i => i.data === s).sort((a, b) => sortPT(b.em, a.em));
   const pend = L.filter(l => l.pendente).length;
   const alteradoDepois = imps[0] ? L.filter(l => l.r && (l.r._m || 0) > (imps[0].emTs || (toDate(imps[0].em) || 0).valueOf() + 999)).length : 0;
   const validavel = s <= h; const fer = feriadoDe(s);
-  const servBtns = o => `<button class="btn sm ${o.servico === 'Sim' ? 'pri' : ''}" data-vs="${o.id}" data-v="Sim">${ic('check')}Sim</button> <button class="btn sm ${o.servico === 'Não' ? 'dan' : ''}" data-vs="${o.id}" data-v="Não" style="${o.servico === 'Não' ? 'background:var(--err-soft)' : ''}">${ic('x')}Não</button>${o.servico ? ` <button class="ibtn" data-vs="${o.id}" data-v="" title="Limpar validação">${ic('trash')}</button>` : ''}${o.servico === 'Não' && o.motivo ? `<div class="hint" style="white-space:normal;max-width:220px">${esc(o.motivo)}</div>` : ''}`;
+  const servBtns = o => `<button class="btn sm ${o.servico === 'Sim' ? 'pri' : ''}" data-vs="${o.id}" data-v="Sim">${ic('check')}Sim</button> <button class="btn sm ${o.servico === 'Não' ? 'dan' : ''}" data-vs="${o.id}" data-v="Não" style="${o.servico === 'Não' ? 'background:var(--err-soft)' : ''}">${ic('x')}Não</button>${o.servico ? ` <button class="ibtn" data-vs="${o.id}" data-v="" title="Limpar validação">${ic('trash')}</button>` : ''}${o.servico === 'Não' && o.motivo ? `<div class="hint" style="white-space:normal;max-width:220px">${esc(o.motivo)}</div>` : ''}${o.servico === 'Sim' && o.ordemTrabalho ? `<div class="otn" title="N.º da Ordem de Trabalho">N.º OT: <b>${esc(o.ordemTrabalho)}</b></div>` : ''}`;
   const linha = (hr) => {
     const o = ocupante(s, hr); const e = o ? estadoDe(o) : '';
     const dup = o && duplicados(s, hr) ? ' <span class="tag off">duplicado</span>' : '';
     if (!o) return `<tr class="vazio"><td class="h">${hr}</td><td colspan="5">${diaAberto(s) ? (ocupadosDia(s) >= limiteDia() ? `Livre · <span style="color:var(--warn)">só para situações excecionais</span>` : 'Livre') : '—'}</td><td>${diaAberto(s) && s > h ? `<button class="btn sm" data-novo="${hr}">${ic('plus')}Agendar aqui</button>` : ''}</td></tr>`;
     if (e === 'Em agendamento' || e === 'Reservado') return `<tr class="vazio"><td class="h">${hr}</td><td colspan="4">${esc(e)} por ${esc(utilizadorNome(o.utilizador))}</td><td>${badge(e)} <span class="hint" style="display:inline" data-exp="${expiraEm(o)}"></span></td><td></td></tr>`;
     if (e === 'Tolerância') return `<tr class="cl" data-reg="${o.id}"><td class="h">${hr}</td><td colspan="4" class="mut">Tolerância de ponto</td><td>${badge(e)}</td><td></td></tr>`;
-    return `<tr class="cl" data-reg="${o.id}"><td class="h">${hr}</td><td class="num"><b>${esc(o.codigo)}</b></td>
-      <td>${esc(o.nome)}${o.nif ? `<br><span class="muted">NIF ${esc(fmtNif(o.nif))}</span>` : ''}${o.telefone ? `<br><span class="muted">${esc(o.telefone)}</span>` : ''}</td>
-      <td>${esc(o.morada)}${o.freguesia ? ' - ' + esc(o.freguesia) : ''}</td><td style="white-space:pre-wrap;max-width:280px">${esc(o.objetos)}${o.obs ? `<div class="hint">${esc(o.obs)}</div>` : ''}</td>
+    return `<tr class="cl" data-reg="${o.id}"><td class="h">${hr}</td><td class="num"><b>${esc(refVisivel(o))}</b>${faHint(o)}</td>
+      <td><b style="font-weight:600">${esc(o.nome)}</b>${o.nif || o.telefone ? `<br><span class="muted">${[o.nif ? 'NIF ' + esc(fmtNif(o.nif)) : '', esc(o.telefone || '')].filter(Boolean).join(' · ')}</span>` : ''}</td>
+      <td>${esc(o.morada)}${o.freguesia ? ' - ' + esc(o.freguesia) : ''}</td><td style="white-space:pre-wrap;max-width:280px">${(p => `${esc(p.main)}${p.det ? `<div class="hint" style="margin-top:6px">${esc(p.det)}</div>` : ''}`)(objPartes(o))}</td>
       <td>${badge(e)}${dup}</td><td style="white-space:nowrap">${validavel ? servBtns(o) : ''}</td></tr>`;
   };
+  /* resumo do dia */
+  const ativos = L.filter(l => l.r && l.e !== 'Tolerância');
+  const nRe = ativos.filter(l => l.r.servico === 'Sim').length, nNr = ativos.filter(l => l.r.servico === 'Não').length;
+  const nPv = validavel ? ativos.filter(l => !l.r.servico).length : 0, nLiv = L.filter(l => l.livre && !l.pendente).length, nTol = L.filter(l => l.e === 'Tolerância').length;
+  const ocup = Math.round(ativos.length / HORARIOS.length * 100);
+  const resumo = [[ativos.length, 'Agendados', 'ag'], [nRe, 'Realizados', 'ok'], [nNr, 'Não realizados', 'err'], [validavel ? nPv : nLiv, validavel ? 'Por validar' : 'Livres', validavel ? 'warn' : 'liv']];
   $('#agBody').innerHTML = `
   ${fer ? `<div class="al info" style="margin-bottom:12px">${ic('info')}<div><b>${esc(fer.desc || 'Feriado')}</b>Este dia está marcado como feriado ou sem serviço.</div></div>` : ''}
   ${pend && s >= h ? `<div class="al warn" style="margin-bottom:12px">${ic('alert')}<div><b>${pend} horário(s) ainda em reserva ou em agendamento</b>Não aparecem na folha de serviço enquanto não forem agendados.</div></div>` : ''}
   ${alteradoDepois ? `<div class="al err" style="margin-bottom:12px">${ic('alert')}<div><b>A agenda deste dia foi alterada depois da última impressão da folha</b>${alteradoDepois} registo(s) alterado(s) depois de ${fmtDT(imps[0].em)}. Imprima de novo e substitua a folha entregue.</div></div>` : ''}
-  <div class="split" style="grid-template-columns:minmax(0,1fr) 300px">
-    <div class="card"><div class="ch"><button class="ibtn" id="agPrev" title="Dia anterior">${ic('left')}</button><input class="in" type="date" id="agData" value="${s}" style="width:auto;min-height:32px"><button class="ibtn" id="agNext" title="Dia seguinte">${ic('right')}</button>
-        <button class="btn sm ghost" id="agHoje">Hoje</button><button class="btn sm ghost" id="agProx">Próximo dia útil</button><span class="sp"></span>
-        <span style="font-weight:400" class="muted">${cap(diaSemana(s))}</span>
+  <div class="agd">
+    <div class="agcol">
+    <div class="card agdia"><div class="ch"><button class="ibtn" id="agPrev" title="Dia anterior">${ic('left')}</button><input class="in" type="date" id="agData" value="${s}" style="width:auto;min-height:32px"><button class="ibtn" id="agNext" title="Dia seguinte">${ic('right')}</button>
+        <button class="btn sm ghost" id="agHoje">Hoje</button>
+        <span class="agdn" style="margin-left:6px">${cap(diaSemana(s))}<span class="muted"> · ${ativos.length} agendado(s) · ${nLiv} livre(s)${validavel && nPv ? ` · <span style="color:var(--warn)">${nPv} por validar</span>` : ''}</span></span>
 </div>
-      <div class="tw"><table class="t agt"><thead><tr><th>Horário</th><th>Código</th><th>Nome / NIF / Contacto</th><th>Morada</th><th>Objetos · observações</th><th>Estado</th><th>${validavel ? 'Serviço efetuado?' : ''}</th></tr></thead><tbody>${HORARIOS.map(linha).join('')}</tbody></table></div>
+      <div class="tw"><table class="t agt"><thead><tr><th>Horário</th><th>N.º pedido</th><th>Requerente</th><th>Morada</th><th>Objetos para recolha</th><th>Estado</th><th>${validavel ? 'Serviço efetuado?' : ''}</th></tr></thead><tbody>${HORARIOS.map(linha).join('')}</tbody></table></div>
       ${!validavel ? '<div class="hint" style="padding:10px 16px">A validação do serviço («Serviço efetuado?») fica disponível a partir do próprio dia.</div>' : ''}
-    </div>
-    <div class="gap16" id="agSide">
-      <div class="card" style="border-color:var(--teal-line)"><div class="ch" style="background:var(--teal-soft);border-radius:var(--r) var(--r) 0 0">${ic('print')}Folha de serviço · ${fmtY(s)}</div><div class="cb">
-        ${imps.length ? `<a href="#" id="agFolha" class="row" style="gap:8px;flex-wrap:nowrap;text-decoration:none;color:var(--text);margin-bottom:10px" title="Abrir ${esc(imps[0].ficheiro || imps[0].nome || nomeFolha(s))}">${ic('pdf')}<b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">${esc(imps[0].nome || (imps[0].ficheiro || nomeFolha(s)).split('\\').pop())}</b></a>` : ''}
-        ${alteradoDepois ? '<div class="hint err" style="margin:0 0 8px">A agenda mudou depois da impressão.</div>' : ''}<button class="btn pri" id="agPrint2" style="width:100%;justify-content:center;padding:10px 13px;font-size:14px">${ic(imps.length ? 'repeat' : 'print')}${imps.length ? 'Atualizar folha e imprimir' : 'Imprimir'}</button></div></div>
-      <div class="card"><div class="ch">${ic('alert')}Serviços por validar<span class="tag" style="margin-left:4px;${pv.length ? 'background:var(--warn-soft);color:var(--warn)' : ''}">${pv.length}</span></div>
+    </div></div>
+    <div class="agcol" id="agSide">
+      <div class="card apoio"><div class="ach inh"><span>Folha de serviço · ${fmtY(s)}</span><span class="sp"></span><button class="btn pri sm" id="agPrint2">${ic(imps.length ? 'repeat' : 'print')}${imps.length ? 'Atualizar folha e imprimir' : 'Imprimir'}</button></div><div class="acb">
+        ${imps.length ? `<a href="#" id="agFolha" class="agfolha" title="Abrir ${esc(imps[0].ficheiro || imps[0].nome || nomeFolha(s))}">${ic('pdf')}<span><b>${esc(imps[0].nome || (imps[0].ficheiro || nomeFolha(s)).split(/[\\/]/).pop())}</b><small>Impressa em ${fmtDT(imps[0].em)}${imps[0].utilizador ? ' por ' + esc(utilizadorNome(imps[0].utilizador)) : ''}</small></span></a>` : '<div class="hint" style="margin:0">Ainda não foi impressa.</div>'}
+        ${alteradoDepois ? '<div class="hint err" style="margin:0">A agenda mudou depois da impressão.</div>' : ''}
+        <label class="chk" style="font-size:12.5px"><input type="checkbox" id="agFichas">Incluir as fichas individuais de cada pedido</label></div></div>
+      <div class="card apoio"><div class="ach">Resumo do dia</div><div class="acb">
+        <div class="agres">${resumo.map(([n, t, c]) => `<div class="${c}"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
+        <div class="agbar" title="${ativos.length} de ${HORARIOS.length} horários ocupados">${L.map(l => `<i class="${l.e === 'Tolerância' ? 't' : l.r ? (l.r.servico === 'Sim' ? 'ok' : l.r.servico === 'Não' ? 'err' : 'ag') : l.pendente ? 'r' : ''}"></i>`).join('')}</div>
+        <div class="hint" style="margin:0">Ocupação ${ocup}% · ${ativos.length} de ${HORARIOS.length} horários${nTol ? ' · tolerância de ponto' : ''}</div></div></div>
+      <div class="card apoio" id="agMini">${miniCalAgenda(s)}</div>
+      <div class="card apoio agpv"><div class="ach">Serviços por validar <span class="tag" style="margin-left:4px;${pv.length ? 'background:var(--warn-soft);color:var(--warn)' : ''}">${pv.length}</span></div>
         ${diasPv.length ? `<div class="list" id="agPv">${diasPv.map(([d, n]) => `<div class="it ${d === s ? 'on' : ''}" data-vd="${d}"><div class="x"><b>${fmtY(d)}</b><small>${cap(diaSemana(d))}</small></div><span class="tag" style="background:var(--warn-soft);color:var(--warn)">${n}</span></div>`).join('')}</div>`
-          : '<div class="empty" style="padding:18px">Todos os serviços dos últimos 120 dias estão validados.</div>'}</div>
+          : '<div class="acb"><div class="hint" style="margin:0">Todos os serviços dos últimos 120 dias estão validados.</div></div>'}</div>
     </div>
   </div>`;
+  ajustarAgenda();
+  bindMiniCal(s);
   const ir = d => { AG.data = d; agendaDia(); };
   $('#agData').onchange = e => { if (e.target.value) ir(e.target.value); };
   $('#agPrev').onclick = () => ir(addDias(s, -1));
   $('#agNext').onclick = () => ir(addDias(s, 1));
   $('#agHoje').onclick = () => ir(hoje());
-  $('#agProx').onclick = () => ir(proximoDiaUtil());
-  if ($('#agPrint2')) $('#agPrint2').onclick = () => imprimirFolha(s);
+  if ($('#agPrint2')) $('#agPrint2').onclick = () => imprimirFolha(s, !!$('#agFichas')?.checked);
   if ($('#agFolha')) $('#agFolha').onclick = e => { e.preventDefault(); abrirFolha(s); };
-  ajustarListaPv();
   $$('[data-vd]').forEach(el => el.onclick = () => ir(el.dataset.vd));
   $$('[data-novo]').forEach(b => b.onclick = e => { e.stopPropagation(); go('novo', {novo: true, dia: s, horario: b.dataset.novo}); });
   $$('[data-vs]').forEach(b => b.onclick = async e => {
     e.stopPropagation();
     const r = DB.get('agend', b.dataset.vs); const v = b.dataset.v;
-    if (v === 'Não') {
-      const mot = await promptDlg('Serviço não efetuado', `Motivo (obrigatório) · ${esc(r.codigo)}`, r.servico === 'Não' ? r.motivo || '' : '');
+    if (v === 'Sim') {
+      const ot = await pedirOrdemTrabalho(r); if (ot === null) return;
+      if (!await gravarValidacao(r.id, 'Sim', '', ot)) return;
+    } else if (v === 'Não') {
+      const mot = await promptDlg('Serviço não efetuado', `Motivo (obrigatório) · ${esc(refVisivel(r))}`, r.servico === 'Não' ? r.motivo || '' : '');
       if (mot === null) return; if (!mot) return toast("Tem de indicar um motivo quando o estado é 'Não'.", 'warn');
       if (!await gravarValidacao(r.id, 'Não', mot)) return;
     } else if (!await gravarValidacao(r.id, v, '')) return;
@@ -6401,6 +7429,38 @@ async function agendaDia() {
   });
   bindRegs($('#agBody')); tickExp();
 }
+/* Agenda · calendário pequeno do mês (salta para outro dia; marca os dias com pedidos) */
+function miniCalAgenda(s) {
+  const ym = AG.mini && AG.mini.slice(0, 7) !== s.slice(0, 7) && AG.miniFixo ? AG.mini : s.slice(0, 7);
+  const [y, m] = ym.split('-').map(Number); const first = new Date(y, m - 1, 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7)); const h = hoje();
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i); const x = ymd(d);
+    if (i >= 35 && d.getMonth() !== m - 1) break;
+    const n = HORARIOS.filter(hr => { const o = ocupante(x, hr); return o && !['Em agendamento', 'Reservado', 'Tolerância'].includes(estadoDe(o)); }).length;
+    cells += `<button type="button" class="agmc ${d.getMonth() !== m - 1 ? 'fo' : ''} ${x === s ? 'sel' : ''} ${x === h ? 'td' : ''} ${fimDeSemana(x) ? 'we' : ''}" data-mc="${x}" title="${fmtY(x)}${n ? ' · ' + n + ' pedido(s)' : ''}">${d.getDate()}${n ? `<i class="${n >= 5 ? 'full' : ''}"></i>` : ''}</button>`;
+  }
+  return `<div class="ach agmh"><span>${cap(MESES[m - 1])} ${y}</span><span class="sp"></span><button class="ibtn" data-mm="-1" title="Mês anterior">${ic('left')}</button><button class="ibtn" data-mm="1" title="Mês seguinte">${ic('right')}</button></div>
+    <div class="acb"><div class="mcal">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}${cells}</div></div>`;
+}
+function bindMiniCal(s) {
+  const box = $('#agMini'); if (!box) return;
+  $$('[data-mc]', box).forEach(b => b.onclick = () => { AG.miniFixo = false; AG.data = b.dataset.mc; agendaDia(); });
+  $$('[data-mm]', box).forEach(b => b.onclick = async () => {
+    const base = (AG.miniFixo && AG.mini ? AG.mini : s.slice(0, 7)).split('-').map(Number);
+    const d = new Date(base[0], base[1] - 1 + Number(b.dataset.mm), 1); AG.mini = ymd(d).slice(0, 7); AG.miniFixo = true;
+    await DB.range(ymd(d), ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)));
+    if (UI.view !== 'agenda' || !$('#agMini')) return; box.innerHTML = miniCalAgenda(s); bindMiniCal(s);
+  });
+}
+/* Agenda · as duas colunas ocupam a altura da janela (sem scroll na página) */
+function ajustarAgenda() {
+  const g = $('.agd') || $('.agl'); if (!g) return;
+  if (window.innerWidth <= 1100) { g.style.height = ''; return; }
+  g.style.height = Math.max(420, window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - 18) + 'px';
+}
+window.addEventListener('resize', () => { if (UI.view === 'agenda') ajustarAgenda(); });
 const nomeFolha = s => `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)}.pdf`;
 /* a lista de dias por validar ocupa a altura disponível, sem obrigar a fazer scroll à página */
 function ajustarListaPv() {
@@ -6414,13 +7474,14 @@ async function agendaMes() {
   const first = new Date(AG.y, AG.m, 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const requestedMonth = `${AG.y}-${pad(AG.m + 1)}`; await DB.range(ymd(start), addDias(ymd(start), 41)); if (UI.view !== 'agenda' || AG.modo !== 'mes' || requestedMonth !== `${AG.y}-${pad(AG.m + 1)}` || !$('#agBody')) return;
-  const h = hoje(); let cells = ''; let ocMes = 0, livMes = 0;
+  const h = hoje(); let cells = ''; let ocMes = 0, livMes = 0, reMes = 0, nrMes = 0, capMes = 0;
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const s = ymd(d);
     const fer = feriadoDe(s); const fds = fimDeSemana(s);
     const occ = HORARIOS.map(x => ocupante(s, x));
     const tem = occ.some(Boolean); const aberto = diaAberto(s);
-    if (d.getMonth() === AG.m) { ocMes += occ.filter(o => o && !['Em agendamento', 'Reservado', 'Tolerância'].includes(estadoDe(o))).length; if (aberto && s > h) livMes += occ.filter(o => !o).length; }
+    if (d.getMonth() === AG.m) { ocMes += occ.filter(o => o && !['Em agendamento', 'Reservado', 'Tolerância'].includes(estadoDe(o))).length; if (aberto && s > h) livMes += occ.filter(o => !o).length;
+      reMes += occ.filter(o => o && estadoDe(o) === 'Realizado').length; nrMes += occ.filter(o => o && estadoDe(o) === 'Não realizado').length; if (aberto && !toleranciaDia(s)) capMes += HORARIOS.length; }
     const seg = (aberto || tem) ? `<div class="slt">${occ.map(o => { const e = o ? estadoDe(o) : ''; return `<i class="${!o ? '' : e === 'Reservado' || e === 'Em agendamento' ? 'r' : e === 'Tolerância' ? 't' : 'o'}" title="${esc(o ? e : 'Livre')}"></i>`; }).join('')}</div>` : '';
     const cods = occ.filter(o => o && !['Em agendamento', 'Reservado', 'Tolerância'].includes(estadoDe(o)));
     const nl = occ.filter(o => !o).length;
@@ -6431,11 +7492,30 @@ async function agendaMes() {
       ${aberto && s > h && !fds ? `<span class="hint" style="display:block;margin:2px 0 0;color:${nl ? 'var(--ok)' : 'var(--err)'}">${nl ? nl + ' livre(s)' : 'completo'}</span>` : ''}
       ${pvd ? '<span class="hint" style="display:block;margin:2px 0 0;color:var(--warn)">por validar</span>' : ''}</div>`;
   }
+  const pvM = (DB.metadata.pending || []).map(row => [row.data, row.count]);
+  const capM = capMes || 1, ocupM = Math.round(ocMes / capM * 100);
   $('#agBody').innerHTML = `
-  <div class="card"><div class="ch"><button class="ibtn" id="calPrev" aria-label="Mês anterior">${ic('left')}</button><span style="min-width:170px;text-align:center;text-transform:capitalize">${MESES[AG.m]} ${AG.y}</span><button class="ibtn" id="calNext" aria-label="Mês seguinte">${ic('right')}</button>
-    <button class="btn sm" id="calHoje">Hoje</button><span class="sp"></span><span class="muted" style="font-weight:400">${ocMes} serviço(s) agendado(s) · ${livMes} horário(s) livre(s)</span></div>
-    <div class="cal">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => `<div class="dh">${d}</div>`).join('')}${cells}</div>
-    <div class="legend" style="padding:0 16px 14px"><span><i style="background:#2a4f86"></i>agendado / realizado</span><span><i style="background:#e0b84a"></i>reservado ou em agendamento</span><span><i style="background:#7d3a72"></i>tolerância</span><span><i style="background:#d7efe0"></i>livre</span></div></div>`;
+  <div class="agd">
+    <div class="agcol">
+      <div class="card agmes"><div class="ch"><button class="ibtn" id="calPrev" aria-label="Mês anterior">${ic('left')}</button><span style="min-width:170px;text-align:center;text-transform:capitalize">${MESES[AG.m]} ${AG.y}</span><button class="ibtn" id="calNext" aria-label="Mês seguinte">${ic('right')}</button>
+        <button class="btn sm ghost" id="calHoje">Hoje</button><span class="sp"></span><span class="muted" style="font-weight:400">${ocMes} serviço(s) agendado(s) · ${livMes} horário(s) livre(s)</span></div>
+        <div class="cal">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => `<div class="dh">${d}</div>`).join('')}${cells}</div></div>
+    </div>
+    <div class="agcol">
+      <div class="card apoio"><div class="ach" style="text-transform:none">Resumo · ${cap(MESES[AG.m])} ${AG.y}</div><div class="acb">
+        <div class="agres">${[[ocMes, 'Agendados', 'ag'], [reMes, 'Realizados', 'ok'], [nrMes, 'Não realizados', 'err'], [livMes, 'Livres', 'liv']].map(([n, t, c]) => `<div class="${c}"><b>${n}</b><span>${t}</span></div>`).join('')}</div>
+        <div class="agbar1"><i style="width:${Math.min(100, ocupM)}%"></i></div>
+        <div class="hint" style="margin:0">Ocupação ${ocupM}% · ${ocMes} de ${capMes} horários nos dias com serviço</div></div></div>
+      <div class="card apoio"><div class="ach">Legenda</div><div class="acb aglg">
+        <span><i style="background:#2a4f86"></i>Agendado / realizado</span><span><i style="background:#e0b84a"></i>Reservado ou em agendamento</span><span><i style="background:#7d3a72"></i>Tolerância</span><span><i style="background:#d7efe0"></i>Livre</span>
+        <div class="hint" style="margin:4px 0 0">Clique num dia para o abrir na vista Dia.</div></div></div>
+      <div class="card apoio agpv"><div class="ach">Serviços por validar <span class="tag" style="margin-left:4px;${pvM.length ? 'background:var(--warn-soft);color:var(--warn)' : ''}">${DB.metadata.pending_count || 0}</span></div>
+        ${pvM.length ? `<div class="list">${pvM.map(([d, n]) => `<div class="it" data-vd="${d}"><div class="x"><b>${fmtY(d)}</b><small>${cap(diaSemana(d))}</small></div><span class="tag" style="background:var(--warn-soft);color:var(--warn)">${n}</span></div>`).join('')}</div>`
+          : '<div class="acb"><div class="hint" style="margin:0">Todos os serviços dos últimos 120 dias estão validados.</div></div>'}</div>
+    </div>
+  </div>`;
+  ajustarAgenda();
+  $$('#agBody [data-vd]').forEach(el => el.onclick = () => { AG.data = el.dataset.vd; AG.modo = 'dia'; VIEWS.agenda(); });
   $('#calPrev').onclick = () => { if (--AG.m < 0) { AG.m = 11; AG.y--; } agendaMes(); };
   $('#calNext').onclick = () => { if (++AG.m > 11) { AG.m = 0; AG.y++; } agendaMes(); };
   $('#calHoje').onclick = () => { AG.y = new Date().getFullYear(); AG.m = new Date().getMonth(); agendaMes(); };
@@ -6466,10 +7546,11 @@ async function renderPastaFolhas() {
   $('#fpEsc').onclick = async () => { await Folhas.escolher(); renderPastaFolhas(); };
   if ($('#fpEsq')) $('#fpEsq').onclick = async () => { await Folhas.esquecer(); renderPastaFolhas(); };
 }
-async function imprimirFolha(s) {
+/* por defeito imprime só a folha geral; as fichas individuais só se a opção estiver assinalada no cartão */
+async function imprimirFolha(s, fichas = false) {
   await DB.range(s, s, true); const L = linhasFolha(s);
   if (!L.some(l => l.r)) { if (!await confirmDlg('Não existem agendamentos para este dia. Gerar a folha em branco?', {ok: 'Gerar'})) return; }
-  const pdf = pdfFolha(s, L);
+  const pdf = pdfFolha(s, L, fichas);
   const blob = new Blob([pdf], {type: 'application/pdf'});
   const nome = `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)}.pdf`;
   let ficheiro = '', onde = 'local';
@@ -6514,9 +7595,11 @@ async function abrirFolha(s) {
 
 /* ---------- gerador de PDF (Helvetica WinAnsi, imagens JPEG) ---------- */
 const HELV_W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+/* larguras Helvetica-Bold (AFM), para alinhar texto a negrito com precisão */
+const HELVB_W = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 function pdfLarg(t, size, bold) {
   let w = 0;
-  for (const ch of String(t)) { const b = ch.normalize('NFD')[0]; const c = b.charCodeAt(0); w += (c >= 32 && c <= 126 ? HELV_W[c - 32] : 556) * (bold ? 1.06 : 1); }
+  for (const ch of String(t)) { const b = ch.normalize('NFD')[0]; const c = b.charCodeAt(0); w += c >= 32 && c <= 126 ? (bold ? HELVB_W : HELV_W)[c - 32] : ch === '·' ? 278 : ch === '…' ? 1000 : ch === '–' ? 556 : ch === 'º' || ch === 'ª' ? (bold ? 365 : 370) : 556; }
   return w * size / 1000;
 }
 function pdfCorta(t, max, size, bold) {
@@ -6560,7 +7643,17 @@ function pdfMontar(paginas, W, H, img) {
   objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
   let nxt = 5, imRef = '';
-  if (img) { const bin = atob(img.b64); objs[5] = `<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n${bin}\nendstream`; imRef = ' /XObject << /Im1 5 0 R >>'; nxt = 6; }
+  /* imagens JPEG: /Im1, /Im2… pela ordem indicada */
+  const imgs = img ? (Array.isArray(img) ? img : [img]) : [];
+  if (imgs.length) {
+    imRef = ' /XObject << ' + imgs.map((im, i) => {
+      const bin = atob(im.b64), o = nxt++;
+      let sm = '';
+      if (im.mask) { const mb = atob(im.mask.b64), mo = nxt++; objs[mo] = `<< /Type /XObject /Subtype /Image /Width ${im.mask.w} /Height ${im.mask.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode /Length ${mb.length} >>\nstream\n${mb}\nendstream`; sm = ` /SMask ${mo} 0 R`; }
+      objs[o] = `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode${sm} /Length ${bin.length} >>\nstream\n${bin}\nendstream`;
+      return `/Im${i + 1} ${o} 0 R`;
+    }).join(' ') + ' >>';
+  }
   const kids = [];
   paginas.forEach(c => {
     const pi = nxt++, ci = nxt++; kids.push(`${pi} 0 R`);
@@ -6585,8 +7678,10 @@ function pdfTabela({titulo, subtitulo, cols, rows}) {
   const paginas = [];
   for (let p = 0; p < nPag; p++) {
     let c = `0.086 0.141 0.239 rg ${M} ${top - 4} ${W - 2 * M} 4 re f\n`;
-    c += pdfT(M, top - 24, titulo, 13, true, '0.086 0.141 0.239');
-    c += pdfT(M, top - 38, pdfCorta(subtitulo, W - 2 * M, 8, false), 8, false, '0.4 0.45 0.52');
+    const logoW = 92, logoH = logoW * LOGO_JPG.h / LOGO_JPG.w, titleX = M + logoW + 12, titleW = W - M - titleX;
+    c += `q ${pf(logoW)} 0 0 ${pf(logoH)} ${M} ${pf(top - logoH - 8)} cm /Im1 Do Q\n`;
+    c += pdfT(titleX, top - 24, pdfCorta(titulo, titleW, 13, true), 13, true, '0.086 0.141 0.239');
+    c += pdfT(titleX, top - 38, pdfCorta(subtitulo, titleW, 8, false), 8, false, '0.4 0.45 0.52');
     let y = top - 62;
     c += `0.086 0.141 0.239 rg ${M} ${pf(y - 4)} ${W - 2 * M} ${rh + 2} re f\n`;
     let x = M; cols.forEach(col => { c += pdfT(x + 3, y + 1, pdfCorta(col.l.toUpperCase(), col.ww - 6, 7, true), 7, true, '1 1 1'); x += col.ww; });
@@ -6600,206 +7695,222 @@ function pdfTabela({titulo, subtitulo, cols, rows}) {
     const pg = `Página ${p + 1} de ${nPag}`; c += pdfT(W - M - pdfLarg(pg, 7), M + 3, pg, 7, false, '0.4 0.45 0.52');
     paginas.push(c);
   }
-  return pdfMontar(paginas, W, H, null);
+  return pdfMontar(paginas, W, H, LOGO_JPG);
 }
-/* Folha de serviço (equivalente à folha «folhaServiço» do Excel), A4 horizontal, uma página */
-function pdfFolha(s, L) {
-  const W = 842, H = 595, M = 24, top = H - M;
-  const cols = [{l: 'CÓDIGO', w: 80}, {l: 'HORÁRIO', w: 60}, {l: 'ENTIDADE', w: 150}, {l: 'MORADA', w: 128}, {l: 'OBJETOS A RECOLHER', w: 150}, {l: 'OBSERVAÇÕES', w: 100}, {l: 'SIM', w: 32}, {l: 'NÃO', w: 32}, {l: 'RESPONSÁVEL', w: 64}];
+/* Folha de serviço (equivalente à folha «folhaServiço» do Excel), A4 horizontal */
+function pdfFolha(s, L, fichas = false) {
+  const W = 842, H = 595, M = 24;
+  const cols = [{l: 'N.º PEDIDO', w: 80}, {l: 'HORÁRIO', w: 60}, {l: 'REQUERENTE / CONTACTO', w: 150}, {l: 'MORADA', w: 124}, {l: 'OBJETOS PARA RECOLHA', w: 246}, {l: 'SERVIÇO EFETUADO', w: 76}, {l: 'N.º ORDEM DE TRABALHO', w: 72}];
   const k = (W - 2 * M) / cols.reduce((a, c) => a + c.w, 0); let xx = M; cols.forEach(c => { c.w *= k; c.x = xx; xx += c.w; });
   const navy = '0.086 0.141 0.239', grey = '0.4 0.45 0.52';
-  let c = '';
-  const lw = 150, lh = lw * LOGO_JPG.h / LOGO_JPG.w;
-  c += `q ${pf(lw)} 0 0 ${pf(lh)} ${M} ${pf(top - lh)} cm /Im1 Do Q\n`;
-  const tit = 'Agendamento de Remoções a Pedido';
-  c += pdfT((W - pdfLarg(tit, 16, true)) / 2, top - 22, tit, 16, true, navy);
-  const sub = `Data: ${fmtY(s)} · ${cap(diaSemana(s))}`;
-  c += pdfT((W - pdfLarg(sub, 11, true)) / 2, top - 40, sub, 11, true, navy);
-  const imp = `Impressão: ${fmtDT(nowStr())} · ${Session.login || ''}`;
-  c += pdfT(W - M - pdfLarg(imp, 8), top - 10, imp, 8, false, grey);
+  /* faixa Funchal Ambiente no cabeçalho, com título e data em branco alinhados à direita */
+  const fh = 56;
+  const faixa = (tit, sub, comLogo) => {
+    const lh = 42, lw = lh * LOGO_JPG.w / LOGO_JPG.h;
+    const base = `0.573 0.149 0.494 rg 0 ${H - fh} ${W} ${fh} re f\n` + `q ${pf(lw)} 0 0 ${pf(lh)} ${M} ${pf(H - fh + (fh - lh) / 2)} cm /Im1 Do Q\n`;
+    if (comLogo && LOGO_RP) {
+      /* logótipo «CMF Remoções a Pedido» no lugar do título, com a data por baixo, alinhados à direita */
+      /* a data ocupa exatamente a largura do logótipo: começa e acaba alinhada com ele */
+      const rh = 25, rw = rh * LOGO_RP.w / LOGO_RP.h, x0 = W - M - rw;
+      const fz = Math.min(11, 10 * rw / pdfLarg(sub, 10, true));
+      return base + `q ${pf(rw)} 0 0 ${pf(rh)} ${pf(x0)} ${pf(H - 8 - rh)} cm /Im2 Do Q\n` + pdfT(x0, H - fh + 9, sub, fz, true, '1 1 1');
+    }
+    return base + pdfT(W - M - pdfLarg(tit, 17, true), H - fh / 2 + 3, tit, 17, true, '1 1 1') + pdfT(W - M - pdfLarg(sub, 11, true), H - fh / 2 - 13, sub, 11, true, '1 1 1');
+  };
+  const notasEAssinaturas = ny => {
+    let t = pdfT(M, ny, 'Motivo de não realização / Outras notas:', 9, false, navy);
+    [1, 2].forEach(i => { const ly = ny - 6 - i * 19; t += `0.45 0.5 0.58 RG 0.6 w ${M} ${pf(ly)} m ${pf(W - M)} ${pf(ly)} l S\n`; });
+    /* assinaturas: técnico à esquerda, responsável à direita, na mesma linha */
+    const ass = (x, txt) => `0.3 0.33 0.38 RG 0.6 w ${pf(x)} ${M + 22} m ${pf(x + 230)} ${M + 22} l S\n` + pdfT(x + (230 - pdfLarg(txt, 8)) / 2, M + 10, txt, 8, false, grey);
+    t += ass(M, 'Assistente Técnico') + ass(W - M - 230, 'Responsável da Remoção');
+    const rod = 'Câmara Municipal do Funchal · Departamento de Ambiente · Divisão de Remoção de Resíduos';
+    return t + pdfT((W - pdfLarg(rod, 7)) / 2, M - 12, rod, 7, false, grey);
+  };
+  let c = faixa('Remoção de Resíduos a Pedido', `${fmtY(s)} · ${cap(diaSemana(s))}`, true);
   /* cabeçalho da tabela */
-  let y = top - lh - 10; const hh = 26;
+  const yTop = H - fh - 14;
+  let y = yTop; const hh = 26;
   c += `${navy} rg ${M} ${pf(y - hh)} ${pf(W - 2 * M)} ${hh} re f\n`;
   cols.forEach(col => {
-    if (col.l === 'SIM' || col.l === 'NÃO') c += pdfT(col.x + (col.w - pdfLarg(col.l, 7, true)) / 2, y - hh + 6, col.l, 7, true, '1 1 1');
-    else { const fz = Math.min(7.5, (col.w - 8) / pdfLarg(col.l, 1, true)); c += pdfT(col.x + 4, y - hh / 2 - 3, col.l, fz, true, '1 1 1'); }
+    const duas = {'SERVIÇO EFETUADO': ['SERVIÇO', 'EFETUADO'], 'N.º ORDEM DE TRABALHO': ['N.º ORDEM DE', 'TRABALHO']}[col.l];
+    if (duas) { duas.forEach((t, i) => { const f = Math.min(7.5, (col.w - 6) / pdfLarg(t, 1, true)); c += pdfT(col.x + (col.w - pdfLarg(t, f, true)) / 2, y - 10.5 - i * 9, t, f, true, '1 1 1'); }); return; }
+    const fz = Math.min(7.5, (col.w - 8) / pdfLarg(col.l, 1, true)); c += pdfT(col.x + 4, y - hh / 2 - 3, col.l, fz, true, '1 1 1');
   });
-  const sx = cols[6].x, sw = cols[6].w + cols[7].w; const st = 'SERVIÇO EFETUADO';
-  c += pdfT(sx + (sw - pdfLarg(st, 5.6, true)) / 2, y - 8.5, st, 5.6, true, '1 1 1');
-  c += `1 1 1 RG 0.5 w ${pf(sx)} ${pf(y - 11.5)} m ${pf(sx + sw)} ${pf(y - 11.5)} l S\n`;
   y -= hh;
   /* linhas: ajusta o tamanho da letra para caber numa página */
-  const rodape = 60; const disp = y - M - rodape;
+  const notasH = 62, rodape = 60 + notasH; const disp = y - M - rodape;
   const conteudo = l => l.r ? [
-    [l.r.codigo], [l.h],
-    [[l.r.nome, true], ...(l.r.nif ? [['NIF: ' + fmtNif(l.r.nif)]] : []), ...(l.r.telefone ? [['CONTATO: ' + l.r.telefone]] : [])],
-    [[l.r.morada + (l.r.freguesia ? ' - ' + l.r.freguesia : '')]], [[l.r.objetos]], [[l.r.obs]]
-  ] : [[''], [l.h], [], [], [], []];
+    [[refVisivel(l.r), true], ...(numeroPedido(l.r) && codigoFA(l.r) ? [[codigoFA(l.r)]] : [])], [l.h],
+    [[l.r.nome, false], ...(l.r.nif ? [['NIF: ' + fmtNif(l.r.nif)]] : []), ...(l.r.telefone ? [['CONTACTO: ' + l.r.telefone]] : [])],
+    [[l.r.morada + (l.r.freguesia ? ' - ' + l.r.freguesia : '')]], (p => [[p.main], ...(p.det ? [['', false, 'gap'], [p.det, false, 'det']] : [])])(objPartes(l.r))
+  ] : [[''], [l.h], [], [], []];
+  const wrapRows = size => L.map(l => {
+    const cel = conteudo(l).map((parts, i) => {
+      if (i === 1 || !l.r) return [[String(Array.isArray(parts[0]) ? parts[0][0] : parts[0] || ''), false]];
+      const out = []; parts.forEach(([text, bold, tipo]) => tipo === 'gap' ? out.push(['', false, 'gap']) : pdfWrap(text, cols[i].w - 8, size, !!bold).forEach(line => out.push([line, !!bold, tipo]))); return out;
+    });
+    return {l, cel, n: Math.max(1, ...cel.map(cell => cell.length))};
+  });
   let fs = 8.5, lh2, linhas;
   for (; fs >= 6; fs -= 0.5) {
-    lh2 = fs * 1.22;
-    linhas = L.map(l => {
-      const cc = conteudo(l);
-      const cel = cc.map((parts, i) => {
-        if (i < 2) return [[String(Array.isArray(parts[0]) ? parts[0][0] : parts[0] || ''), i === 0]];
-        const out = []; parts.forEach(([t, b]) => pdfWrap(t, cols[i].w - 8, fs, !!b).forEach(x => out.push([x, !!b]))); return out;
-      });
-      return {l, cel, n: Math.max(1, ...cel.map(x => x.length))};
-    });
-    const tot = linhas.reduce((a, r) => a + Math.max(44, r.n * lh2 + 12), 0);
-    if (tot <= disp) break;
+    lh2 = fs * 1.22; linhas = wrapRows(fs);
+    if (linhas.reduce((total, row) => total + Math.max(44, row.n * lh2 + 12), 0) <= disp || fs === 6) break;
   }
-  const maxLin = Math.max(2, Math.floor((disp / L.length - 12) / lh2));
-  linhas.forEach(({l, cel, n}, i) => {
-    const nn = Math.min(n, Math.max(maxLin, 2));
-    let rh = Math.max(44, nn * lh2 + 12);
-    if (y - rh < M + rodape) rh = Math.max(20, y - M - rodape);
-    if (i % 2) c += `0.965 0.972 0.98 rg ${M} ${pf(y - rh)} ${pf(W - 2 * M)} ${pf(rh)} re f\n`;
-    cel.forEach((ls, j) => {
-      const cut = ls.slice(0, Math.floor((rh - 8) / lh2)); if (cut.length < ls.length && cut.length) cut[cut.length - 1] = [pdfCorta(cut[cut.length - 1][0] + ' …', cols[j].w - 8, fs, cut[cut.length - 1][1]), cut[cut.length - 1][1]];
-      cut.forEach(([t, b], q) => { c += pdfT(cols[j].x + 4, y - 6 - fs - q * lh2 + 1, t, j === 1 ? fs : fs, j === 0 || b, j === 1 ? navy : '0.11 0.15 0.2'); });
-    });
-    if (l.r) [6, 7].forEach(j => { const bx = cols[j].x + (cols[j].w - 11) / 2; c += `0.35 0.4 0.47 RG 0.8 w ${pf(bx)} ${pf(y - rh / 2 - 5.5)} 11 11 re S\n`; });
-    c += `0.72 0.76 0.81 RG 0.5 w ${M} ${pf(y - rh)} m ${pf(W - M)} ${pf(y - rh)} l S\n`;
-    y -= rh;
-  });
-  /* grelha vertical */
-  const yTop = top - lh - 10;
-  c += `0.72 0.76 0.81 RG 0.5 w ${M} ${pf(y)} ${pf(W - 2 * M)} ${pf(yTop - y)} re S\n`;
-  cols.slice(1).forEach(col => { c += `${pf(col.x)} ${pf(y)} m ${pf(col.x)} ${pf(yTop - (col.l === 'NÃO' ? 11.5 : 0))} l S\n`; });
-  /* rodapé */
-  const vis = 'Visto (O Responsável da Remoção)'; const vx = W - M - 230;
-  c += `0.3 0.33 0.38 RG 0.6 w ${pf(vx)} ${M + 22} m ${W - M} ${M + 22} l S\n`;
-  c += pdfT(vx + (230 - pdfLarg(vis, 8)) / 2, M + 10, vis, 8, false, grey);
-  c += pdfT(M, M + 10, 'CIGMA · Câmara Municipal do Funchal · Remoções a Pedido', 7, false, grey);
-  return pdfMontar([c], W, H, LOGO_JPG);
-}
-
-/* =====================================================================
-   ESTATÍSTICAS (substitui RemoçãoPedido.Estatisticas.xlsm)
-   ===================================================================== */
-const ST = {ano: String(new Date().getFullYear()), mes: ''};
-ST.periodo = ST.ano;
-function bars(list, max) {
-  if (!list.length) return '<div class="muted">Sem dados.</div>';
-  max = max || Math.max(...list.map(x => x[1]), 1);
-  return `<div class="bars">${list.map(([l, v]) => `<div class="bar"><span class="bl" title="${esc(l)}">${esc(l)}</span><span class="bt"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="bv">${v}</span></div>`).join('')}</div>`;
-}
-function countBy(rows, fn) { const m = {}; rows.forEach(r => { const k = fn(r) || '(sem valor)'; m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); }
-
-VIEWS.estatisticas = async function () {
-  const requestedPeriod = `${ST.ano}|${ST.mes}`; const D = await Api.get('/app/statistics', {year: ST.ano, ...(ST.mes ? {month: ST.mes} : {})}); if (UI.view !== 'estatisticas' || requestedPeriod !== `${ST.ano}|${ST.mes}`) return; ST.periodo = D.periodo; ST.ano = D.year; ST.mes = D.month; syncPageUrl(); const emax = Math.max(...D.evol.map(e => e[1]), 1);
-  $('#view').innerHTML = `
-  <div class="fixo"><div class="head"><div><h1 class="h">Estatísticas</h1><div class="sub">${esc(D.lbl)} · com base na data do serviço.</div></div>
-    <div class="row">
-      <select class="in" id="stAno" style="width:auto" title="Ano"><option value="all">Todo o período</option>${D.anos.map(a => `<option value="${a}" ${ST.ano === a ? 'selected' : ''}>${a}</option>`).join('')}</select>
-      <select class="in" id="stMes" style="width:auto" title="Mês" ${ST.ano === 'all' ? 'disabled' : ''}><option value="">${ST.ano === 'all' ? 'Escolha um ano' : 'Todos os meses'}</option>${ST.ano === 'all' ? '' : MESES.map((m, i) => { const k = pad(i + 1); return `<option value="${k}" ${ST.mes === k ? 'selected' : ''} ${D.mesesAno.includes(k) ? '' : 'disabled'}>${cap(m)}</option>`; }).join('')}</select>
-      <button class="btn" id="stExp">${ic('down')}Exportar CSV</button><button class="btn" id="stPdf">${ic('pdf')}Exportar PDF</button></div></div>
-  <div class="kpis">${D.kpis.map(([l, v, sub]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${esc(sub)}</div></div>`).join('')}</div></div>
-  <div class="card" style="margin-bottom:16px"><div class="ch">${ic('chart')}${esc(D.evolTit)}</div><div class="cb"><div class="cols">${D.evol.map(([l, v, on]) => `<div class="c"><b>${v || ''}</b><i style="height:${(v / emax * 140).toFixed(0)}px;${on ? 'background:var(--navy)' : ''}"></i><span style="${on ? 'font-weight:700;color:var(--navy)' : ''}">${l}</span></div>`).join('')}</div></div></div>
-  <div class="sgrid">${D.dims.map(([t, l]) => `<div class="card"><div class="ch">${t}</div><div class="cb">${bars(l)}</div></div>`).join('')}</div>`;
-  $('#stAno').onchange = e => { ST.ano = e.target.value; ST.mes = ''; VIEWS.estatisticas(); };
-  $('#stMes').onchange = e => { ST.mes = e.target.value; VIEWS.estatisticas(); };
-  const E = r => estadoDe(r);
-  $('#stExp').onclick = () => {
-    const lines = (D.csv || D.dims).flatMap(([dim, values]) => values.map(([k, v]) => ({dim, k, v})));
-    download(`remocoes_estatisticas_${ST.periodo}.csv`, toCSV(lines, [{label: 'Dimensão', get: row => row.dim}, {label: 'Valor', get: row => row.k}, {label: 'Pedidos', get: row => row.v}]), 'text/csv;charset=utf-8');
+  const header = c, pages = [], bottom = M + rodape;
+  const finishPage = () => {
+    /* grelha vertical */
+    c += `0.72 0.76 0.81 RG 0.5 w ${M} ${pf(y)} ${pf(W - 2 * M)} ${pf(yTop - y)} re S\n`;
+    cols.slice(1).forEach(col => { c += `${pf(col.x)} ${pf(y)} m ${pf(col.x)} ${pf(yTop)} l S\n`; });
+    /* notas manuscritas abaixo da tabela, assinaturas e rodapé */
+    c += notasEAssinaturas(y - 18);
+    pages.push(c); c = header; y = yTop - hh;
   };
-  $('#stPdf').onclick = () => download(`remocoes_estatisticas_${ST.periodo}.pdf`, new Blob([pdfEstatisticas(D)], {type: 'application/pdf'}));
-};
-/* relatório de estatísticas em PDF (A4 vertical) */
-function pdfEstatisticas(D) {
-  const W = 595, H = 842, M = 36; const navy = '0.086 0.141 0.239', teal = '0.165 0.439 0.565', grey = '0.4 0.45 0.52', line = '0.87 0.89 0.92';
-  const paginas = []; let c = '', y = 0;
-  const novaPag = () => { if (c) paginas.push(c); c = ''; y = H - M;
-    const lw = 96, lh = lw * LOGO_JPG.h / LOGO_JPG.w; c += `q ${pf(lw)} 0 0 ${pf(lh)} ${M} ${pf(y - lh)} cm /Im1 Do Q\n`;
-    const t = 'Remoções a Pedido · Estatísticas'; c += pdfT(W - M - pdfLarg(t, 14, true), y - 14, t, 14, true, navy);
-    const sb = `${D.lbl} · com base na data do serviço`; c += pdfT(W - M - pdfLarg(sb, 9), y - 28, sb, 9, false, grey);
-    y -= lh + 14; c += `${line} RG 0.6 w ${M} ${pf(y)} m ${W - M} ${pf(y)} l S\n`; y -= 18; };
-  novaPag();
-  /* indicadores */
-  const kw = (W - 2 * M - 4 * 8) / 5;
-  D.kpis.forEach(([l, v, sub], i) => {
-    const x = M + i * (kw + 8);
-    c += `0.973 0.976 0.984 rg ${line} RG 0.6 w ${pf(x)} ${pf(y - 62)} ${pf(kw)} 62 re B\n`;
-    c += pdfT(x + 8, y - 14, pdfCorta(l, kw - 16, 6.5, true), 6.5, true, grey);
-    c += pdfT(x + 8, y - 36, String(v), 18, true, navy);
-    pdfWrap(sub, kw - 16, 6.5, false).slice(0, 2).forEach((t, j) => { c += pdfT(x + 8, y - 48 - j * 8, t, 6.5, false, grey); });
-  });
-  y -= 82;
-  /* evolução mensal */
-  c += pdfT(M, y, D.evolTit, 10, true, navy); y -= 14;
-  const ch = 110, cw = (W - 2 * M) / D.evol.length, emax = Math.max(...D.evol.map(e => e[1]), 1);
-  D.evol.forEach(([l, v, on], i) => {
-    const x = M + i * cw, bh = v / emax * (ch - 24), bw = Math.min(26, cw - 8), bx = x + (cw - bw) / 2;
-    c += `${on ? navy : teal} rg ${pf(bx)} ${pf(y - ch + 14)} ${pf(bw)} ${pf(Math.max(bh, 1))} re f\n`;
-    if (v) c += pdfT(x + (cw - pdfLarg(String(v), 7, true)) / 2, y - ch + 18 + bh, String(v), 7, true, navy);
-    c += pdfT(x + (cw - pdfLarg(l, 6.5)) / 2, y - ch + 4, l, 6.5, false, grey);
-  });
-  y -= ch + 16;
-  /* dimensões em duas colunas */
-  const colW = (W - 2 * M - 18) / 2; const lh = 13;
-  const altura = l => 20 + Math.max(1, l.length) * lh + 10;
-  for (let i = 0; i < D.dims.length; i += 2) {
-    const par = D.dims.slice(i, i + 2); const hh = Math.max(...par.map(([, l]) => altura(l)));
-    if (y - hh < M + 20) novaPag();
-    par.forEach(([t, l], j) => {
-      const x = M + j * (colW + 18); let yy = y;
-      c += pdfT(x, yy, t, 10, true, navy); yy -= 16;
-      if (!l.length) { c += pdfT(x, yy - 4, 'Sem dados.', 8, false, grey); return; }
-      const mx = Math.max(...l.map(e => e[1]), 1); const lblW = colW * 0.42, barW = colW - lblW - 34;
-      l.forEach(([k, v]) => {
-        c += pdfT(x, yy - 8, pdfCorta(k, lblW - 6, 7.5, false), 7.5, false, '0.11 0.15 0.2');
-        c += `0.925 0.937 0.953 rg ${pf(x + lblW)} ${pf(yy - 9)} ${pf(barW)} 7 re f\n${teal} rg ${pf(x + lblW)} ${pf(yy - 9)} ${pf(Math.max(1, v / mx * barW))} 7 re f\n`;
-        c += pdfT(x + colW - pdfLarg(String(v), 7.5, true), yy - 8, String(v), 7.5, true, navy);
-        yy -= lh;
+  linhas.forEach(({l, cel, n}, i) => {
+    let offset = 0;
+    do {
+      if (y - bottom < 44) finishPage();
+      const capacity = Math.max(1, Math.floor((y - bottom - 12) / lh2));
+      const count = Math.min(n - offset, capacity), rh = Math.max(44, count * lh2 + 12);
+      if (i % 2) c += `0.965 0.972 0.98 rg ${M} ${pf(y - rh)} ${pf(W - 2 * M)} ${pf(rh)} re f\n`;
+      cel.forEach((lines, j) => {
+        const visible = j < 2 ? lines : lines.slice(offset, offset + count);
+        visible.forEach(([text, bold, tipo], q) => { if (text) c += pdfT(cols[j].x + 4, y - 6 - fs - q * lh2 + 1, text, tipo === 'det' ? fs - 0.5 : fs, !!bold, tipo === 'det' ? grey : j === 1 || (j === 0 && q === 0) ? navy : j === 0 ? grey : '0.11 0.15 0.2'); });
       });
-    });
-    y -= hh;
-  }
-  paginas.push(c);
-  return pdfMontar(paginas.map((p, i) => p + pdfT(M, M - 14, `CIGMA · Câmara Municipal do Funchal · Gerado em ${fmtDT(nowStr())} por ${Session.login || '—'}`, 7, false, grey) + pdfT(W - M - pdfLarg(`Página ${i + 1} de ${paginas.length}`, 7), M - 14, `Página ${i + 1} de ${paginas.length}`, 7, false, grey)), W, H, LOGO_JPG);
+      if (offset > 0) c += pdfT(cols[0].x + 4, y - 6 - fs - lh2, '(continuação)', 6, false, grey);
+      if (l.r) {
+        const col = cols.find(x => x.l === 'SERVIÇO EFETUADO'), gap = 8, box = 9, font = 8, ws = pdfLarg('Sim', font), wn = pdfLarg('Não', font);
+        let bx = col.x + (col.w - (box + 3 + ws + gap + box + 3 + wn)) / 2;
+        const by = y - rh / 2 - box / 2;
+        [['Sim', ws], ['Não', wn]].forEach(([text, width]) => {
+          c += `0.35 0.4 0.47 RG 0.8 w ${pf(bx)} ${pf(by)} ${box} ${box} re S\n`;
+          c += pdfT(bx + box + 3, by + 1.5, text, font, false); bx += box + 3 + width + gap;
+        });
+        /* n.º da ordem de trabalho, se o serviço já foi validado; senão fica em branco para preencher à mão */
+        const ot = String(l.r.ordemTrabalho || '').trim();
+        if (ot && offset === 0) { const oc = cols.find(x => x.l === 'N.º ORDEM DE TRABALHO'), f = Math.min(9, (oc.w - 8) / pdfLarg(ot, 1, true)); c += pdfT(oc.x + (oc.w - pdfLarg(ot, f, true)) / 2, y - rh / 2 - f / 2 + 1, ot, f, true, navy); }
+      }
+      c += `0.72 0.76 0.81 RG 0.5 w ${M} ${pf(y - rh)} m ${pf(W - M)} ${pf(y - rh)} l S\n`;
+      y -= rh; offset += count;
+      if (offset < n) finishPage();
+    } while (offset < n);
+  });
+  finishPage();
+  if (pages.length > 1) pages.forEach((page, i) => { pages[i] = page + pdfT(W - M - 40, M - 12, `Página ${i + 1}/${pages.length}`, 6, false, grey); });
+  /* folha de agendamento: uma página por pedido do dia, a seguir à folha de serviço
+     (pedidos com vários horários, como o Banco de Portugal, têm uma única folha) */
+  const pedidos = [];
+  (fichas ? L : []).filter(l => l.r && l.e !== 'Tolerância').forEach(l => {
+    const chave = l.r._request_id || l.r.numero || l.r.codigo || l.r.id;
+    const existente = pedidos.find(x => x.chave === chave);
+    if (existente) existente.horarios.push(l.h); else pedidos.push({chave, r: l.r, horarios: [l.h]});
+  });
+  pedidos.forEach(({r, horarios}) => {
+    const ink = '0.11 0.15 0.2', line = '0.82 0.85 0.89';
+    let t = faixa('Folha de Agendamento', `${fmtY(s)} · ${cap(diaSemana(s))}`, true);
+    let y = H - fh - 30;
+    t += pdfT(M, y, 'N.º DO PEDIDO', 7.5, true, grey);
+    t += pdfT(M, y - 20, refVisivel(r), 18, true, navy);
+    /* horário e código Funchal Alerta ao lado do n.º do pedido; tipo de folha à direita (o título deu lugar ao logótipo na faixa) */
+    let xh = M + Math.max(pdfLarg(refVisivel(r), 18, true), pdfLarg('N.º DO PEDIDO', 7.5, true)) + 28;
+    t += pdfT(xh, y, 'HORÁRIO', 7.5, true, grey) + pdfT(xh, y - 20, intervalo(horarios), 12, true, navy);
+    if (numeroPedido(r) && codigoFA(r)) { const xfa = xh + Math.max(pdfLarg(intervalo(horarios), 12, true), pdfLarg('HORÁRIO', 7.5, true)) + 28; t += pdfT(xfa, y, 'CÓDIGO FUNCHAL ALERTA', 7.5, true, grey) + pdfT(xfa, y - 20, codigoFA(r), 12, false, ink); }
+    t += pdfT(W - M - pdfLarg('FOLHA DE AGENDAMENTO', 9, true), y, 'FOLHA DE AGENDAMENTO', 9, true, navy);
+    const registo = [r.dataRegisto ? 'Registado em ' + fmtDTs(r.dataRegisto).slice(0, 16) : '', r.utilizador ? 'por ' + (utilizadorNome(r.utilizador) || r.utilizador) : ''].filter(Boolean).join(' ');
+    if (registo) t += pdfT(W - M - pdfLarg(registo, 8), y - 20, registo, 8, false, grey);
+    /* duas colunas: requerente e local à esquerda, resíduos e observações à direita */
+    const topo = y - 36, base = M + 178, gap = 16, cw = (W - 2 * M - gap) / 2;
+    const caixa = (x, w) => `${line} RG 0.7 w ${pf(x)} ${pf(base)} ${pf(w)} ${pf(topo - base)} re S\n`;
+    t += caixa(M, cw) + caixa(M + cw + gap, cw);
+    /* escreve um campo com quebra de linha; corta com reticências se não couber até ao limite */
+    const campo = (x, yy, w, rotulo, valor, size = 10.5, bold = false, limite = base + 10) => {
+      let out = pdfT(x, yy, rotulo, 7.5, true, grey); yy -= 6 + size;
+      const linhas = pdfWrap(String(valor || '—'), w, size, bold);
+      const max = Math.max(1, Math.floor((yy - limite) / (size * 1.3)) + 1);
+      linhas.slice(0, max).forEach((txt, i) => { const ultima = i === max - 1 && linhas.length > max; out += pdfT(x, yy - i * size * 1.3, ultima ? pdfCorta(txt + ' …', w, size, bold) : txt, size, bold, ink); });
+      return {out, y: yy - Math.min(linhas.length, max) * size * 1.3 - 10};
+    };
+    let xl = M + 14, wl = cw - 28, yl = topo - 18, f;
+    f = campo(xl, yl, wl, 'REQUERENTE', r.nome, 12, true); t += f.out; yl = f.y;
+    const meio = wl / 2;
+    t += campo(xl, yl, meio - 8, 'NIF', r.nif ? fmtNif(r.nif) : '').out;
+    f = campo(xl + meio, yl, meio, 'CONTACTO', r.telefone); t += f.out; yl = f.y;
+    if (r.email) { f = campo(xl, yl, wl, 'EMAIL', r.email, 10); t += f.out; yl = f.y; }
+    f = campo(xl, yl, wl, 'MORADA', r.morada); t += f.out; yl = f.y;
+    f = campo(xl, yl, wl, 'FREGUESIA', r.freguesia); t += f.out; yl = f.y;
+    if (r.canal) t += campo(xl, yl, wl, 'CANAL DE RECEÇÃO', r.canal, 10).out;
+    const xr = M + cw + gap + 14, wr = cw - 28, meioR = topo - 18 - (topo - base) * 0.55;
+    const op = objPartes(r), fo = campo(xr, topo - 18, wr, 'OBJETOS PARA RECOLHA', op.main, 11, false, op.det ? base + 60 : base + 10); t += fo.out;
+    /* outros detalhes a cinzento, separados dos objetos por um traço fino */
+    if (op.det) {
+      let yd = fo.y; t += `${line} RG 0.5 w ${pf(xr)} ${pf(yd + 4)} m ${pf(xr + wr)} ${pf(yd + 4)} l S\n`;
+      t += pdfT(xr, yd - 12, 'OUTROS DETALHES', 7.5, true, grey); yd -= 12 + 16;
+      const ld = pdfWrap(op.det, wr, 10, false), maxd = Math.max(1, Math.floor((yd - base - 10) / 13) + 1);
+      ld.slice(0, maxd).forEach((txt, i) => { t += pdfT(xr, yd - i * 13, i === maxd - 1 && ld.length > maxd ? pdfCorta(txt + ' …', wr, 10) : txt, 10, false, grey); });
+    }
+    /* serviço efetuado (assinalar à mão), notas e assinaturas como na folha de serviço */
+    let bx = M; const by = base - 24, box = 10;
+    t += pdfT(bx, by + 1.5, 'SERVIÇO EFETUADO', 9, true, navy); bx += pdfLarg('SERVIÇO EFETUADO', 9, true) + 14;
+    ['Sim', 'Não'].forEach(txt => { t += `0.35 0.4 0.47 RG 0.8 w ${pf(bx)} ${pf(by)} ${box} ${box} re S\n` + pdfT(bx + box + 4, by + 1.5, txt, 9, false); bx += box + 4 + pdfLarg(txt, 9) + 18; });
+    t += notasEAssinaturas(by - 22);
+    pages.push(t);
+  });
+  return pdfMontar(pages, W, H, LOGO_RP ? [LOGO_JPG, LOGO_RP] : LOGO_JPG);
 }
 
 /* =====================================================================
    INFORMAÇÃO DE APOIO · preços, notas, o que não se recolhe, especificidades
    ===================================================================== */
+/* página Campanhas: aberta a todos os utilizadores (botão de configuração no cartão do Novo pedido) */
+VIEWS.campanhas = function () {
+  $('#view').innerHTML = `<div class="phead"><button class="btn ghost" id="campVoltar">${ic('left')}Novo pedido</button></div>
+  <div class="head"><div><h1 class="h">Campanhas</h1><div class="sub">Recolhas esporádicas (ex.: monstros pelas Juntas de Freguesia). As alterações ficam disponíveis para toda a equipa.</div></div></div>
+  <div style="max-width:1000px">${cartaoGestaoCampanhas()}</div>`;
+  $('#campVoltar').onclick = () => go('novo');
+  bindGestaoCampanhas($('#view'));
+};
+/* Preços e regras · as colunas ocupam a altura da janela (sem scroll na página) */
+const INF = {tab: 'txtNaoRecolhe'};
+function ajustarInfo() {
+  const g = $('.infg'); if (!g) return;
+  if (window.innerWidth <= 1100) { g.style.height = ''; return; }
+  g.style.height = Math.max(420, window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - 18) + 'px';
+}
+window.addEventListener('resize', () => { if (UI.view === 'info') ajustarInfo(); });
 VIEWS.info = function () {
-  const c = DB.d.config;
-  const bloco = (k, t, i, txt, vazio) => `<div class="card"><div class="ch">${ic(i)}${t}<span class="sp"></span><button class="btn sm" data-ed="${k}" ${Session.user?.isAdministrator ? '' : 'hidden'}>${ic('edit')}Editar</button></div><div class="cb rich">${txt ? richHtml(txt) : `<span class="muted">${vazio}</span>`}</div></div>`;
+  const c = DB.d.config; const admin = !!Session.user?.isAdministrator;
+  const p = +c.precoPart || 0, e = +c.precoEmp || 0;
+  const editar = k => admin ? `<button class="btn sm noprint" data-ed="${k}">${ic('edit')}Editar</button>` : '';
+  const rico = (txt, vazio) => String(txt || '').trim() ? richHtml(txt) : `<span class="muted">${vazio}</span>`;
+  const abas = [['txtNaoRecolhe', 'O que não se recolhe'], ['txtEspecificidades', 'Especificidades do serviço']];
+  if (!abas.some(([k]) => k === INF.tab)) INF.tab = abas[0][0];
   $('#view').innerHTML = `
   <div class="head"><div><h1 class="h">Preços e regras</h1><div class="sub">Informação de apoio ao atendimento. As alterações ficam disponíveis para toda a equipa.</div></div>
     <div class="row"><button class="btn" id="infPrint">${ic('print')}Imprimir</button></div></div>
-  <div class="sgrid">
-    <div class="gap16">
-      <div class="card"><div class="ch">${ic('euro')}Tabela de preços (c/IVA) · ${esc(c.precoAno)}<span class="sp"></span><button class="btn sm noprint" id="infPreco" ${Session.user?.isAdministrator ? '' : 'style="display:none"'}>${ic('edit')}Atualizar preços</button></div><div class="cb">${tabelaPrecos()}
-        <div class="hint mt12">Os valores de 30 min, 45 min e 1 hora são múltiplos do preço de 15 minutos.</div></div></div>
-      ${bloco('txtNotas', 'Condições do Serviço', 'note', c.txtNotas, 'Sem texto. Use «Editar» para escrever as condições do serviço, que aparecem ao lado do formulário de novo pedido.')}
-      ${bloco('txtEspecificidades', 'Observações · Especificidades do serviço', 'info', c.txtEspecificidades, '—')}
+  <div class="infg">
+    <div class="infcol">
+      <div class="card apoio infcond"><div class="ach inh"><span>Condições do serviço</span><span class="sp"></span>${editar('txtNotas')}</div>
+        <div class="acb infres">${CONDICOES_RESUMO.map(x => `<div class="cnd ${x.t}"><span class="cic">${ic(x.i)}</span><div>${x.x}</div></div>`).join('')}</div>
+        <div class="inftxt rich">${rico(c.txtNotas, 'Sem texto. Use «Editar» para escrever as condições do serviço.')}</div></div>
     </div>
-    <div class="gap16">${bloco('txtNaoRecolhe', 'O que não se recolhe', 'ban', c.txtNaoRecolhe, '—')}
-      <div class="card"><div class="ch">${ic('truck')}Lista de operadores de gestão de resíduos</div><div class="cb">
-        <p style="margin-top:0" class="muted">Lista oficial da Direção Regional do Ambiente, para indicar ao munícipe quando o material não é recolhido pela Câmara (ex.: entulho, óleos, tintas).</p>
-        ${c.linkOperadores ? `<a class="btn pri" href="${esc(c.linkOperadores)}" target="_blank" rel="noopener">${ic('ext')}Abrir a lista (PDF)</a>` : '<span class="muted">Defina a ligação em Dados e configuração.</span>'}
-      </div></div></div>
+    <div class="infcol">
+      <div class="card apoio"><div class="ach inh"><span>Tabela de preços · ${esc(c.precoAno)}</span><span class="sp"></span>${admin ? `<button class="btn sm noprint" id="infPreco">${ic('edit')}Atualizar preços</button>` : ''}</div>
+        <div class="acb"><table class="prq"><thead><tr><th>Duração</th><th>Particulares</th><th>Empresas / comércio</th></tr></thead><tbody>
+          ${['15 minutos', '30 minutos', '45 minutos', '1 hora'].map((t, i) => `<tr><td>${t}</td><td>${euro(p * (i + 1))}</td><td>${euro(e * (i + 1))}</td></tr>`).join('')}</tbody></table>
+          <div class="hint" style="margin:0">Preços com IVA. Os valores de 30 min, 45 min e 1 hora são múltiplos do preço de 15 minutos.</div></div></div>
+      <div class="card apoio inftabs"><div class="ach inh"><span class="chips">${abas.map(([k, t]) => `<button class="chipb ${k === INF.tab ? 'on' : ''}" data-inf="${k}">${t}</button>`).join('')}</span><span class="sp"></span>${editar(INF.tab)}</div>
+        ${abas.map(([k, t]) => `<div class="inftxt rich ${k === INF.tab ? '' : 'infoff'}" data-inftxt="${k}"><div class="infprt">${t}</div>${rico(c[k], '—')}</div>`).join('')}</div>
+      <div class="card apoio"><div class="ach">Operadores de gestão de resíduos</div><div class="acb">
+        <div class="hint" style="margin:0">Lista de operadores externos a disponibilizar aos munícipes que necessitem de encaminhar grandes quantidades de resíduos, nomeadamente em situações de despejo de habitações, ou resíduos cuja recolha não é assegurada pelos serviços municipais.</div>
+        ${c.linkOperadores ? `<a class="btn pri noprint" style="align-self:flex-start" id="infOper" href="${esc(c.linkOperadores)}" target="_blank" rel="noopener">${ic('ext')}Abrir a lista (PDF)</a>` : '<span class="muted">Defina a ligação em Dados e configuração.</span>'}</div></div>
+    </div>
   </div>`;
+  $$('[data-inf]').forEach(b => b.onclick = () => { INF.tab = b.dataset.inf; VIEWS.info(); });
+  ajustarInfo();
   $('#infPrint').onclick = () => window.print();
-  $('#infPreco').onclick = () => {
-    const m = modal({title: `${ic('euro')}&nbsp; Atualizar preços`, body: `<div class="fg">
-      <div class="f full"><label>Ano do preçário</label><input class="in" id="pAno" value="${esc(c.precoAno)}" inputmode="numeric"></div>
-      <div class="f"><label>Preço por 15 min · PARTICULARES (com IVA)</label><input class="in" id="pPart" value="${esc(String(c.precoPart).replace('.', ','))}" inputmode="decimal"></div>
-      <div class="f"><label>Preço por 15 min · EMPRESAS / COMÉRCIO (com IVA)</label><input class="in" id="pEmp" value="${esc(String(c.precoEmp).replace('.', ','))}" inputmode="decimal"></div></div>`,
-      actions: [{label: 'Cancelar'}, {label: 'Gravar', cls: 'pri', icon: 'save', onClick: async close => {
-        const num = v => { const x = parseFloat(String(v).replace(/\s|€/g, '').replace(',', '.')); return isFinite(x) && x > 0 ? x : null; };
-        const p = num($('#pPart', m.ov).value), e = num($('#pEmp', m.ov).value), a = digits($('#pAno', m.ov).value);
-        if (!p || !e) return toast('Tem de ser um número válido.', 'warn');
-        const prices = {precoAno: String(a || c.precoAno), precoPart: p, precoEmp: e};
-        await DB.configure(prices);
-        Object.assign(DB.d.config, prices); close(); toast('Preços atualizados.'); VIEWS.info();
-      }}]});
-  };
+  if ($('#infOper')) $('#infOper').onclick = ev => { ev.preventDefault(); abrirOperadores(c.linkOperadores); };
+  if ($('#infPreco')) $('#infPreco').onclick = () => editarPrecos(() => VIEWS.info());
   $$('[data-ed]').forEach(b => b.onclick = async () => {
-    const k = b.dataset.ed; const t = b.closest('.ch').textContent.replace('Editar', '').trim();
+    const k = b.dataset.ed; const t = {txtNotas: 'Condições do serviço', txtNaoRecolhe: 'O que não se recolhe', txtEspecificidades: 'Especificidades do serviço'}[k] || 'Texto';
     const h = await editarTextoRico(t, c[k]); if (h === null) return;
     if (h.length > 4e6) return toast('O texto tem imagens demasiado grandes. Remova ou reduza algumas imagens.', 'err', 9000);
     DB.d.config[k] = h; DB.d.configMeta = Date.now(); DB.save(); if (!await DB.persist()) return; toast('Texto atualizado para toda a equipa.'); VIEWS.info();
@@ -6977,25 +8088,34 @@ VIEWS.dados = function () {
         <div class="fg"><div class="f"><label>Agenda aberta desde</label><input class="in" type="date" id="cfDesde" value="${esc(c.agendaDesde)}"></div><div class="f"><label>Agenda aberta até</label><input class="in" type="date" id="cfAte" value="${esc(c.agendaAte)}"></div>
           <div class="f full"><label>Agendamentos por dia (regra)</label><select class="in" id="cfLim">${[3, 4, 5, 6].map(n => `<option value="${n}" ${limiteDia() === n ? 'selected' : ''}>${n} por dia${n < 6 ? ` · os restantes ${6 - n} ficam para situações excecionais` : ' · sem horário de exceção'}</option>`).join('')}</select></div></div>
         <div class="row mt12" style="justify-content:flex-end"><button class="btn pri" id="cfAgSave">${ic('save')}Guardar período</button></div></div></div>
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('inbox')}Canais de receção do pedido</div><div class="cb">
+        <p class="muted" style="margin-top:0">Opções do campo <b>Canal</b> no novo pedido, pela ordem em que devem aparecer (use as setas para reordenar). O código Funchal Alerta só é pedido quando é escolhido o canal «${CANAL_FA}».</p>
+        <div class="canl" id="cfCanais"></div>
+        <div class="row mt12"><button class="btn sm" id="cfCanAdd">${ic('plus')}Adicionar canal</button><span class="sp" style="flex:1"></span><button class="btn pri" id="cfCanSave">${ic('save')}Guardar canais</button></div></div></div>
+      <div class="card" data-settings-group="base-dados"><div class="ch">${ic('truck')}Lista de resíduos</div><div class="cb">
+        <p class="muted" style="margin-top:0">Resíduos apresentados no campo <b>Objetos para recolha</b> do novo pedido. Qualquer colaborador pode acrescentar um resíduo no próprio formulário; aqui pode editar o nome (lápis) ou eliminar resíduos da lista (caixote do lixo). Os pedidos já registados não são alterados.</p>
+        <input class="in" id="cfResFiltro" placeholder="Filtrar a lista…" autocomplete="off"><div id="cfResRev"></div>
+        <div class="resl" id="cfRes"></div>
+        <div class="row mt12"><input class="in" id="cfResNovo" maxlength="60" placeholder="Novo resíduo (um de cada vez, sem quantidade)" style="flex:1"><button class="btn sm" id="cfResAdd">${ic('plus')}Adicionar</button><button class="btn sm" id="cfResLimpar" title="Separar frases, tirar quantidades e juntar repetidos">${ic('check')}Rever e limpar a lista</button></div></div></div>
       <div class="card" data-settings-group="base-dados"><div class="ch">${ic('ban')}Feriados e dias sem serviço<span class="sp"></span>
         <button class="ibtn" id="ferPrev">${ic('left')}</button><b>${FER.ano}</b><button class="ibtn" id="ferNext">${ic('right')}</button></div>
         ${fers.length ? `<div class="tw" style="max-height:330px;overflow:auto"><table class="t"><tbody>${fers.map(f => { const n = ocupantesDia(f.data); return `<tr><td class="num"><b>${fmtY(f.data)}</b></td><td class="mut">${cap(diaSemana(f.data)).slice(0, 3)}</td><td>${esc(f.desc)}${n ? ` <span class="tag off" title="Existem marcações neste dia">${n} marcação(ões)</span>` : ''}</td><td style="text-align:right"><button class="ibtn" data-fdel="${f.id}" title="Remover">${ic('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>`
           : `<div class="empty" style="padding:18px">Sem feriados registados para ${FER.ano}.</div>`}
         <div class="cb row" style="border-top:1px solid var(--line-2)"><button class="btn sm" id="ferAdd">${ic('plus')}Adicionar dia</button><button class="btn sm" id="ferGen">${ic('cal')}Acrescentar feriados de ${FER.ano}</button></div>
-        <div class="hint" style="padding:0 16px 14px">Nacionais, da Região (1 de julho, 26 de dezembro) e do Funchal (21 de agosto). Para uma tolerância de ponto use o atalho «Tolerância» no novo pedido, ou adicione o dia aqui.</div></div>
+        <div class="hint" style="padding:0 16px 14px">Nacionais, da Região (1 de julho, 26 de dezembro) e do Funchal (21 de agosto). Para uma tolerância de ponto use o cadeado do dia no calendário do Novo pedido, ou adicione o dia aqui.</div></div>
       <div class="card" data-settings-group="base-dados"><div class="ch">${ic('up')}Importar de .json</div><div class="cb">
         <p class="muted">Importe os dados da aplicação anterior enquanto a equipa continua a utilizá-la. Acrescenta e atualiza registos, preservando alterações feitas nesta aplicação.</p>
         <p class="hint">O diretório de operadores é importado de utilizadores e completado pelos logins da agenda. As contas em falta são criadas para acesso por LDAP, sem importar palavras-passe ou permissões.</p>
         <button class="btn pri" id="jsonImport">${ic('file')}Escolher ficheiro JSON…</button>
       </div></div>
       <div class="card" data-settings-group="base-dados"><div class="ch">${ic('db')}Importar da base de dados Access</div><div class="cb">
-        <p class="muted" style="margin-top:0">Lê directamente o ficheiro <b>CIGMA.RemoçãoPedido.accdb</b> e importa tblAgendamentos, tblFeriados e tblUtilizadores. As linhas de horários livres (sem código) não são importadas. O ficheiro Access não é alterado.</p>
+        <p class="muted" style="margin-top:0">Lê directamente o ficheiro <b>CIGMA.RemoçãoPedido.accdb</b> e importa apenas a tabela <b>tblAgendamentos</b>. Os feriados e os utilizadores são sempre os que estão no servidor e não são alterados. As linhas de horários livres (sem código) não são importadas. O ficheiro Access não é alterado.</p>
         <div id="accList"></div>
         <button class="btn pri mt12" id="accGo">${ic('file')}Escolher ficheiro Access…</button>
         <details class="mt16"><summary class="muted" style="cursor:pointer;font-size:12.5px">Alternativa: importar uma tabela exportada em CSV</summary>
         <p class="muted">No Access, abra a tabela e use <b>Dados Externos → Exportar → Ficheiro de Texto</b> (com nomes de campos na primeira linha).</p>
         <div class="fg">
-          <div class="f"><label>Tabela de destino</label><select class="in" id="impT">${Object.entries(SCHEMAS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}</select></div>
+          <div class="f"><label>Tabela de destino</label><select class="in" id="impT">${Object.entries(SCHEMAS).filter(([k]) => k === 'agend').map(([k, s]) => `<option value="${k}">${s.label}</option>`).join('')}</select></div>
           <div class="f"><label>Modo</label><select class="in" id="impM"><option value="replace">Substituir os registos existentes</option><option value="upsert">Actualizar / acrescentar</option></select></div>
         </div>
         <button class="btn mt12" id="impGo">${ic('file')}Escolher ficheiro CSV…</button></details>
@@ -7008,6 +8128,9 @@ VIEWS.dados = function () {
         <div class="f full"><label>Lista de operadores de gestão de resíduos (ligação)</label><input class="in" id="cfOper" value="${esc(c.linkOperadores)}"></div>
         <div class="f full"><label>Pasta de arquivo das folhas de serviço (referência)</label><input class="in" id="cfFolhas" value="${esc(c.pastaFolhasTxt)}"><div class="hint">A pasta é escolhida em cada posto na página Imprimir agenda.</div></div>
       </div><div class="row mt16" style="justify-content:flex-end"><button class="btn pri" id="cfSave">${ic('save')}Guardar configuração</button></div></div></div>
+      <div class="card" data-settings-group="integracoes"><div class="ch">${ic('bell')}SMS · envio aos munícipes</div><div class="cb">
+        <label class="chk"><input type="checkbox" id="cfSmsAg" ${c.smsAtivo ? 'checked' : ''}><span><b>Ativar o envio de SMS</b></span></label>
+        <div class="hint" id="cfSmsAgInfo" style="margin:8px 0 0">${c.smsAtivo ? 'Ativo: é possível enviar SMS em todas as situações — confirmação de agendamentos sem email e botão «SMS» nas notificações de cada pedido.' : 'Desativado: não é possível enviar SMS em nenhuma situação (confirmação de agendamentos sem email, botão «SMS» nas notificações de cada pedido). Ative quando for para começar a usar.'}</div></div></div>
       <div class="card" data-settings-group="integracoes"><div class="ch">${ic('repeat')}SMS · sincronização de estados</div><div class="cb" id="smsSynchronization">A verificar a sincronização SMS…</div></div>
       ${!Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos"><div class="cb">A gestão de modelos está disponível para os utilizadores autorizados.</div></div>' : ''}
       ${Session.user?.canManageEmail ? '<div class="card" data-settings-group="modelos" data-template-channel="sms"><div class="ch">Modelos de SMS</div><div class="cb" id="smsTemplates">A carregar modelos SMS…</div></div><div class="card" data-settings-group="modelos" data-template-channel="email"><div class="ch">Modelos de email</div><div class="cb" id="emailTemplates">A carregar modelos de email…</div></div>' : ''}
@@ -7035,6 +8158,70 @@ VIEWS.dados = function () {
     else if (templateChannel === 'sms') CigmaTemplateManager.settings($('#smsTemplates'), 'sms');
     else CigmaEmailPresentation.settings($(templateChannel === 'assinaturas' ? '#emailSignatures' : '#emailPrices'), templateChannel);
   }
+  let canEd = canais().slice();
+  const canLer = () => { canEd = $$('#cfCanais input').map(i => i.value); };
+  const canDesenhar = () => {
+    $('#cfCanais').innerHTML = canEd.map((x, i) => `<div class="canr"><span class="cann">${i + 1}</span><input class="in" value="${esc(x)}" maxlength="60" placeholder="Nome do canal">
+      <button class="btn sm ghost" data-cmv="-1" data-ci="${i}" title="Subir" ${i ? '' : 'disabled'}><svg class="i" style="transform:rotate(180deg)"><use href="#i-chevd"/></svg></button><button class="btn sm ghost" data-cmv="1" data-ci="${i}" title="Descer" ${i < canEd.length - 1 ? '' : 'disabled'}><svg class="i"><use href="#i-chevd"/></svg></button><button class="btn sm ghost" data-cdel="${i}" title="Retirar">${ic('trash')}</button></div>`).join('') || '<p class="muted">Sem canais. Use «Adicionar canal».</p>';
+    $$('#cfCanais [data-cmv]').forEach(b => b.onclick = () => { canLer(); const i = +b.dataset.ci, j = i + +b.dataset.cmv; [canEd[i], canEd[j]] = [canEd[j], canEd[i]]; canDesenhar(); });
+    $$('#cfCanais [data-cdel]').forEach(b => b.onclick = () => { canLer(); canEd.splice(+b.dataset.cdel, 1); canDesenhar(); });
+  };
+  canDesenhar();
+  $('#cfCanAdd').onclick = () => { canLer(); canEd.push(''); canDesenhar(); const l = $$('#cfCanais input'); l[l.length - 1].focus(); };
+  $('#cfCanSave').onclick = async () => {
+    canLer();
+    const lista = [...new Set(canEd.map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean))];
+    if (!lista.length) return toast('Indique pelo menos um canal.', 'warn');
+    if (lista.some(x => x.length > 60)) return toast('Cada canal pode ter no máximo 60 caracteres.', 'warn');
+    if (!lista.includes(CANAL_FA) && !await confirmDlg(`A lista não inclui o canal «${CANAL_FA}». Sem ele, o campo do código Funchal Alerta deixa de aparecer nos novos pedidos. Guardar mesmo assim?`, {ok: 'Guardar'})) return;
+    DB.d.config.canais = lista; DB.d.configMeta = Date.now(); DB.save(); if (!await DB.persist()) return; toast('Canais guardados.'); VIEWS.dados();
+  };
+  const resDesenhar = () => {
+    const lista = residuosLista(), rever = residuosRever();
+    /* gravar a lista tira dos «por rever» os que deixaram de existir ou foram revistos */
+    const gravar = async (nova, revistos = []) => { const ant = DB.d.config.residuos, antR = DB.d.config.residuosRever; DB.d.config.residuos = nova; DB.d.config.residuosRever = rever.filter(x => nova.includes(x) && !revistos.includes(x)); if (await DB.persist()) return true; DB.d.config.residuos = ant; DB.d.config.residuosRever = antR; return false; };
+    const fq = normObj($('#cfResFiltro')?.value);
+    const vis = lista.map((n, i) => [n, i]).filter(([n]) => !fq || normObj(n).includes(fq)).sort((a, b) => rever.includes(b[0]) - rever.includes(a[0]));
+    $('#cfResRev').innerHTML = rever.length ? `<div class="al warn" style="margin:10px 0 0">${ic('alert')}<div style="flex:1"><b>${rever.length} resíduo${rever.length > 1 ? 's' : ''} novo${rever.length > 1 ? 's' : ''} por rever</b>Acrescentado${rever.length > 1 ? 's' : ''} pelos colaboradores no Novo pedido. Confirme (✓), corrija o nome (lápis) ou elimine (caixote do lixo).</div><button class="btn sm" id="cfResAceitarTodos">${ic('check')}Aceitar todos</button></div>` : '';
+    $('#cfRes').innerHTML = vis.length ? vis.map(([n, i]) => `<div class="resr${rever.includes(n) ? ' rev' : ''}"><span class="resn">${esc(n)}</span>${rever.includes(n) ? `<span class="rtag">novo · por rever</span><button type="button" class="ibtn" data-rok="${i}" title="Aceitar (fica na lista)">${ic('check')}</button>` : ''}<button type="button" class="ibtn" data-rid="${i}" title="Editar o nome">${ic('edit')}</button><button type="button" class="ibtn" data-rdel="${i}" title="Eliminar da lista">${ic('trash')}</button></div>`).join('') : `<div class="hint" style="margin:0">${lista.length ? 'Nenhum resíduo corresponde ao filtro.' : 'Lista vazia.'}</div>`;
+    $$('#cfRes [data-rok]').forEach(b => b.onclick = async () => { const nome = lista[+b.dataset.rok]; if (!await gravar(lista, [nome])) return; toast(`«${nome}» foi aceite.`); resDesenhar(); });
+    const at = $('#cfResAceitarTodos'); if (at) at.onclick = async () => { if (!await gravar(lista, rever)) return; toast('Todos os resíduos novos foram aceites.'); resDesenhar(); };
+    $$('#cfRes [data-rdel]').forEach(b => b.onclick = async () => {
+      const nome = lista[+b.dataset.rdel];
+      if (!await confirmDlg(`Eliminar «${esc(nome)}» da lista de resíduos?<br><br>Os pedidos já registados com este resíduo não são alterados.`, {ok: 'Eliminar', danger: true, title: 'Eliminar resíduo'})) return;
+      if (!await gravar(lista.filter(x => x !== nome))) return; toast(`«${nome}» foi eliminado da lista.`); resDesenhar();
+    });
+    $$('#cfRes [data-rid]').forEach(b => b.onclick = () => {
+      const r = {nome: lista[+b.dataset.rid]};
+      const m = modal({title: 'Editar resíduo', body: `<div class="f"><label>Nome</label><input class="in" id="rsNome" maxlength="120" value="${esc(r.nome)}"></div><div class="hint mt12">Os pedidos já registados mantêm o texto que foi gravado.</div>`,
+        actions: [{label: 'Eliminar da lista', icon: 'trash', onClick: async close => { if (!await confirmDlg(`Eliminar «${esc(r.nome)}» da lista de resíduos?`, {ok: 'Eliminar', danger: true})) return; if (!await gravar(lista.filter(x => x !== r.nome))) return; close(); toast('Resíduo eliminado da lista.'); resDesenhar(); }}, {spacer: true},
+          {label: 'Cancelar'}, {label: 'Guardar', cls: 'pri', icon: 'save', onClick: async close => {
+            const nome = $('#rsNome', m.ov).value.replace(/\s+/g, ' ').trim(); if (!nome) return toast('Indique o nome do resíduo.', 'warn');
+            if (lista.some(x => x !== r.nome && normObj(x) === normObj(nome))) return toast('Este resíduo já existe na lista.', 'warn');
+            if (!await gravar(lista.map(x => x === r.nome ? nome : x), [r.nome])) return; close(); toast('Resíduo atualizado.'); resDesenhar(); }}]});
+    });
+  };
+  resDesenhar();
+  $('#cfResFiltro').addEventListener('input', resDesenhar);
+  $('#cfResLimpar').onclick = () => {
+    const {nova, mudou, antes} = residuosLimpeza();
+    if (!mudou.length) return toast('A lista de resíduos já está limpa: um objeto por linha, sem quantidades nem repetidos.');
+    const m = modal({title: 'Rever e limpar a lista de resíduos', wide: true, body: `<p class="muted" style="margin-top:0">Os nomes com vários objetos ou com quantidades são separados, os nomes passam ao singular e os repetidos são juntados. A lista passa de <b>${antes}</b> para <b>${nova.length}</b> resíduos. Os pedidos já registados não são alterados.</p>
+      <div class="tw" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Na lista atual</th><th>Passa a</th></tr></thead><tbody>${mudou.map(x => `<tr><td>${esc(x.de)}</td><td>${x.para.length ? x.para.map(n => `<span class="tag" style="margin:1px 4px 1px 0;display:inline-block">${esc(n)}</span>`).join('') : '<span class="muted">(retirado)</span>'}${x.junto ? ' <span class="hint" style="margin:0">(repetido)</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`,
+      actions: [{label: 'Cancelar'}, {label: 'Aplicar a limpeza', cls: 'pri', icon: 'check', onClick: async close => {
+        const ant = DB.d.config.residuos, antR = DB.d.config.residuosRever; DB.d.config.residuos = nova; DB.d.config.residuosRever = residuosRever().filter(x => nova.includes(x)); if (!await DB.persist()) { DB.d.config.residuos = ant; DB.d.config.residuosRever = antR; return; }
+        close(); toast(`Lista de resíduos limpa: ${nova.length} resíduos.`); resDesenhar(); }}]});
+  };
+  $('#cfResAdd').onclick = async () => {
+    let nome = $('#cfResNovo').value.replace(/\s+/g, ' ').trim(); if (!nome) return toast('Escreva o nome do resíduo.', 'warn');
+    if (objPartir(nome).length > 1 || /^\d/.test(nome)) return toast('Escreva um resíduo de cada vez e sem quantidade (ex.: «Cadeira»).', 'warn');
+    nome = objSingular(nome);
+    const inval = objInvalido(nome); if (inval) return toast(inval, 'warn', 8000);
+    const lista = residuosLista();
+    if (lista.some(x => objChave(x) === objChave(nome))) return toast('Este resíduo já existe na lista.', 'warn');
+    DB.d.config.residuos = [...lista, nome[0].toUpperCase() + nome.slice(1)]; if (!await DB.persist()) { DB.d.config.residuos = lista; return; } $('#cfResNovo').value = ''; toast('Resíduo adicionado à lista.'); resDesenhar();
+  };
+  $('#cfResNovo').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#cfResAdd').click(); } };
   $('#cfAgSave').onclick = async () => {
     const d = $('#cfDesde').value, a = $('#cfAte').value;
     if (!d || !a || a < d) return toast('Indique um período válido.', 'warn');
@@ -7064,6 +8251,13 @@ VIEWS.dados = function () {
     const r = await pedidoEntidade(nif);
     out.className = 'hint ' + (r.ok ? 'ok' : 'err'); out.textContent = r.msg;
   };
+  if ($('#cfSmsAg')) $('#cfSmsAg').onchange = async e => {
+    const on = e.target.checked, antes = !!DB.d.config.smsAtivo;
+    DB.d.config.smsAtivo = on; DB.d.configMeta = Date.now(); DB.save();
+    if (!await DB.persist()) { DB.d.config.smsAtivo = antes; e.target.checked = antes; return; }
+    $('#cfSmsAgInfo').textContent = on ? 'Ativo: é possível enviar SMS em todas as situações — confirmação de agendamentos sem email e botão «SMS» nas notificações de cada pedido.' : 'Desativado: não é possível enviar SMS em nenhuma situação (confirmação de agendamentos sem email, botão «SMS» nas notificações de cada pedido). Ative quando for para começar a usar.';
+    toast(on ? 'Envio de SMS ativado.' : 'Envio de SMS desativado.');
+  };
   $('#cfSave').onclick = async () => {
     Object.assign(DB.d.config, {apiAuto: $('#cfApiAuto').checked, linkOperadores: $('#cfOper').value.trim(), pastaFolhasTxt: $('#cfFolhas').value.trim()});
     DB.d.configMeta = Date.now(); DB.save(); if (!await DB.persist()) return; toast('Configuração guardada.');
@@ -7077,7 +8271,7 @@ VIEWS.dados = function () {
   $('#bkExp').onclick = exportarCopia;
   $('#bkImp').onclick = restaurarCopia;
   $('#jsonImport').onclick = importarJSON;
-  $('#bkCsv').onclick = async () => { const backup = await Api.get('/app/export'); download(`remocoes_agendamentos_${hoje()}.csv`, toCSV(backup.dados.agend.filter(r => r.codigo !== 'A agendar').sort((a, b) => sortPT(a.data + a.horario, b.data + b.horario)), [...AG_COLS.slice(0, 4), ['estado', 'ESTADO'], ...AG_COLS.slice(4)].map(([k, l]) => ({label: l, get: r => k === 'estado' ? estadoDe(r) : k === 'data' ? fmtY(r.data) : k === 'dataRegisto' ? fmtDTs(r.dataRegisto) : r[k]}))), 'text/csv;charset=utf-8'); };
+  $('#bkCsv').onclick = async () => { const backup = await Api.get('/app/export'); download(`remocoes_agendamentos_${hoje()}.csv`, toCSV(backup.dados.agend.filter(r => r.codigo !== 'A agendar').sort((a, b) => sortPT(a.data + a.horario, b.data + b.horario)), [...AG_COLS.slice(0, 4), ['estado', 'ESTADO'], ...AG_COLS.slice(4)].map(([k, l]) => ({label: l, get: r => k === 'estado' ? estadoDe(r) : k === 'data' ? fmtY(r.data) : k === 'dataRegisto' ? fmtDTs(r.dataRegisto) : k === 'numero' ? numeroPedido(r) : k === 'codigoFA' ? codigoFA(r) : r[k]}))), 'text/csv;charset=utf-8'); };
   $('#bkWipe').onclick = async () => {
     const v = await promptDlg('Apagar todos os dados', 'Os registos serão apagados para toda a equipa. Escreva APAGAR para confirmar:');
     if (v !== 'APAGAR') return;
@@ -7131,7 +8325,8 @@ async function aplicarImport(table, records, mode) {
 }
 
 /* ---------- leitura directa de ficheiros Access (.accdb / .mdb) ---------- */
-const ACCESS_MAP = {tblagendamentos: 'agend', tblferiados: 'feriados', tblutilizadores: 'utilizadores'};
+/* só os agendamentos vêm do Access; feriados e utilizadores são os do servidor */
+const ACCESS_MAP = {tblagendamentos: 'agend'};
 function lerAccess(buf) {
   if (typeof MDBReader !== 'function') throw new Error('leitor de Access indisponível');
   const r = new MDBReader(MDBBuffer.from(new Uint8Array(buf)));
@@ -7159,8 +8354,8 @@ async function importarAccess(blob, nome) {
   toast(`A ler “${esc(nome)}”…`, 'info', 2000);
   try { tabs = lerAccess(await blob.arrayBuffer()); }
   catch (e) { return toast(`Não foi possível ler “${esc(nome)}”: ${esc(e.message)}`, 'err', 10000); }
-  const found = tabs.map(t => ({...t, dest: ACCESS_MAP[norm(t.name).replace(/[^a-z]/g, '')]})).sort((a, b) => (a.dest ? 0 : 1) - (b.dest ? 0 : 1) || sortPT(a.name, b.name));
-  if (!found.some(t => t.dest)) return toast('O ficheiro não contém as tabelas esperadas (tblAgendamentos, tblFeriados, tblUtilizadores).', 'warn', 9000);
+  const found = tabs.map(t => ({...t, dest: ACCESS_MAP[norm(t.name).replace(/[^a-z]/g, '')]})).filter(t => t.dest).sort((a, b) => (a.dest ? 0 : 1) - (b.dest ? 0 : 1) || sortPT(a.name, b.name));
+  if (!found.some(t => t.dest)) return toast('O ficheiro não contém a tabela tblAgendamentos.', 'warn', 9000);
   const prep = {};
   found.filter(t => t.dest).forEach(t => {
     const map = mapearCabecalho(t.dest, t.cols);
@@ -7299,6 +8494,7 @@ function initNotas() {
 <script src="{{ asset('js/email-notifications.js') }}?v={{ filemtime(public_path('js/email-notifications.js')) }}"></script>
 <script src="{{ asset('js/notification-template-manager.js') }}?v={{ filemtime(public_path('js/notification-template-manager.js')) }}"></script>
 <script src="{{ asset('js/email-presentation.js') }}?v={{ filemtime(public_path('js/email-presentation.js')) }}"></script>
+@stack('page-scripts')
 @verbatim
 <script>
 /* =====================================================================
@@ -7316,20 +8512,59 @@ function avisoCaminhoRede() {
   b.innerHTML = `${ic('alert')}<div><b>A ferramenta foi aberta pelo caminho de rede (\\\\${esc(location.hostname)}\\…) e assim não consegue ligar à pasta partilhada.</b>Abra-a pela unidade de rede mapeada (ex.: <strong>Z:\\…</strong>) ou a partir de uma cópia no ambiente de trabalho.</div>`;
   $('.main').prepend(b);
 }
-function init() {
+async function init() {
+  if (window.CIGMA_STATIC) await window.CigmaStandalone.ready();
   $('#logoutForm input[name="_token"]').value = window.CIGMA_CSRF;
   DB.load().then(() => startApp()).catch(e => toast(esc(e.message || e), 'err', 10000));
 }
+/* ---------- menu do utilizador: tema e terminar sessão ---------- */
+function temaAtual() { return document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro'; }
+function mudarTema(t) {
+  if (t === 'escuro') document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+  try { localStorage.setItem('remocoes.tema', t); } catch { /* armazenamento indisponível */ }
+}
+function fecharMenuUtilizador() { const m = $('#uMenu'); if (m) m.remove(); document.removeEventListener('mousedown', fecharMenuFora, true); document.removeEventListener('keydown', fecharMenuEsc); }
+function fecharMenuFora(e) { if (!e.target.closest('#uMenu,#userChip')) fecharMenuUtilizador(); }
+function fecharMenuEsc(e) { if (e.key === 'Escape') fecharMenuUtilizador(); }
+function menuUtilizador() {
+  if ($('#uMenu')) return fecharMenuUtilizador();
+  const u = Session.user || {}; const nome = nomeCurto(u.nome) || u.utilizador || '';
+  const ini = esc((nome || '?').split(/\s+/).map(s => s[0]).slice(0, 2).join('').toUpperCase());
+  const m = document.createElement('div'); m.className = 'umenu'; m.id = 'uMenu'; m.setAttribute('role', 'menu');
+  const desenhar = () => {
+    const t = temaAtual();
+    m.innerHTML = `<div class="uh"><div class="av">${ini}</div><div><b>${esc(u.nome || nome)}</b><small>${esc(u.utilizador || '')}${u.isAdministrator ? ' · administrador' : ''}</small></div></div>
+      <div class="ul">Tema</div>
+      <div class="seg"><button data-tema="claro" class="${t === 'claro' ? 'on' : ''}">${ic('sun')}Claro</button><button data-tema="escuro" class="${t === 'escuro' ? 'on' : ''}">${ic('moon')}Escuro</button></div>
+      <hr><button class="ui dan" id="uSair" role="menuitem">${ic('logout')}Terminar sessão</button>`;
+    m.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => { mudarTema(b.dataset.tema); desenhar(); });
+    m.querySelector('#uSair').onclick = () => { fecharMenuUtilizador(); terminarSessao(); };
+  };
+  desenhar(); document.body.append(m);
+  const r = $('#userChip').getBoundingClientRect();
+  m.style.top = (r.bottom + 8) + 'px'; m.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  document.addEventListener('mousedown', fecharMenuFora, true); document.addEventListener('keydown', fecharMenuEsc);
+}
+async function terminarSessao() {
+  if (!window.CIGMA_STATIC) return $('#logoutForm').requestSubmit();
+  if (UI.view === 'novo' && !await sairNovo(false)) return;
+  if (R.editing && R.dirty && !await confirmDlg('Existem alterações por gravar. Terminar sessão sem as guardar?', {ok: 'Terminar sessão', danger: true})) return;
+  if (DB.saveDirty && !await DB.flush()) return;
+  await libertarHoldsDestePosto();
+  if (R.editing && R.rec) await DB.releaseLock('agend:' + R.rec.id);
+  R.editing = false; R.dirty = false;
+  await window.CigmaStandalone.logout();
+}
 async function startApp() {
   initNotas(); renderNotasDot(); renderUserChip();
-  $('#userChip').title = 'Terminar sessão';
-  $('#userChip').onclick = () => $('#logoutForm').requestSubmit();
+  $('#userChip').title = 'Conta, tema e terminar sessão';
+  $('#userChip').onclick = e => { e.stopPropagation(); menuUtilizador(); };
   window.addEventListener('beforeunload', e => {
     if (DB.saveDirty || DB.saveBusy) { e.preventDefault(); e.returnValue = ''; return; }
     if (UI.view === 'reg' && R.editing && R.dirty) { e.preventDefault(); e.returnValue = ''; return; }
     if (UI.view === 'novo' && holdAtual() && NF.some(k => String(N.f[k] || '').trim())) { e.preventDefault(); e.returnValue = ''; }
   });
-  window.addEventListener('pagehide', () => { libertarHoldsDestePosto(); if (UI.view === 'reg' && R.editing && R.rec) fetch('/api/agenda/' + encodeURIComponent(R.rec.id) + '/lock', {method: 'POST', credentials: 'same-origin', keepalive: true, headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.CIGMA_CSRF, 'Accept': 'application/json'}, body: JSON.stringify({session: SID, release: true})}).catch(() => {}); });
+  window.addEventListener('pagehide', () => { libertarHoldsDestePosto(); if (UI.view === 'reg' && R.editing && R.rec) Api.request('/agenda/' + encodeURIComponent(R.rec.id) + '/lock', {method: 'POST', keepalive: true, body: {session: SID, release: true}}).catch(() => {}); });
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   window.addEventListener('focus', () => DB.check());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { renovarHold(); DB.check(); } });
@@ -7339,9 +8574,9 @@ async function startApp() {
   setInterval(() => { renovarHold(); if (limparExpirados() && !$('.ov') && UI.view !== 'novo') render(); }, 30000);
   renderSyncChip();
   const params = UI.params;
-  if (UI.view === 'reg') { const previousUrl = new URL(window.CIGMA_PAGE.returnUrl, location.origin); const previousView = Object.keys(window.CIGMA_ROUTES).find(view => view !== 'reg' && window.CIGMA_ROUTES[view] === previousUrl.pathname) || 'agenda'; UI.prev = {view: previousView, params: Object.fromEntries(previousUrl.searchParams)}; }
+  if (UI.view === 'reg') { const previousUrl = new URL(window.CIGMA_PAGE.returnUrl, location.href); const previousView = window.CIGMA_STATIC ? window.CigmaStandalone.page(previousUrl.href).view : Object.keys(window.CIGMA_ROUTES).find(view => view !== 'reg' && window.CIGMA_ROUTES[view] === previousUrl.pathname) || 'agenda'; UI.prev = {view: previousView, params: Object.fromEntries(previousUrl.searchParams)}; }
   if (UI.view === 'agenda') { Object.assign(CQ, {q: params.q || '', estado: params.estado || '', periodo: params.periodo || 'todos', page: Number(params.page || 1)}); }
-  if (UI.view === 'estatisticas') { ST.ano = params.ano || ST.ano; ST.mes = params.mes || ''; }
+  if (UI.view === 'estatisticas') { ST.ano = params.ano || ST.ano; ST.mes = params.mes || ''; ST.base = params.base === 'registo' ? 'registo' : 'servico'; }
   if (UI.view === 'reg') {
     try { await DB.detail(params.id, true); R.rec = DB.get('agend', params.id); await DB.range(R.rec.data, R.rec.data, true); }
     catch (error) { $('#view').innerHTML = `<div class="empty"><h1>Registo indisponível</h1><p>${esc(error.message)}</p><a class="btn" href="${esc(window.CIGMA_PAGE.returnUrl)}">Voltar à agenda</a></div>`; renderNav(); return; }
@@ -7350,7 +8585,7 @@ async function startApp() {
   render();
   if (UI.view === 'novo' && params.dia && params.horario) { await DB.range(params.dia, params.dia, true); await escolherHorario(params.dia, params.horario); }
   if (PREVIEW) { avisoPreVisualizacao(); return; }
-  if (location.protocol === 'file:' && location.hostname) avisoCaminhoRede();
+  if (!window.CIGMA_STATIC && location.protocol === 'file:' && location.hostname) avisoCaminhoRede();
 }
 window.addEventListener('unhandledrejection', event => { event.preventDefault(); toast(esc(event.reason?.message || event.reason || 'Erro ao carregar dados.'), 'err', 10000); });
 init();

@@ -17,17 +17,17 @@ class RequestSearchController extends Controller
 
     public function filterableBy(): array
     {
-        return ['id', 'request_code', 'nif', 'parish', 'submission_channel', 'submitted_at', 'appointments.service_date', 'appointments.status', 'latestNotification.status', 'latestNotification.notification_type_id', 'notifications.status', 'notifications.notification_type_id'];
+        return ['id', 'request_number', 'request_code', 'nif', 'parish', 'submission_channel', 'submitted_at', 'appointments.service_date', 'appointments.status', 'latestNotification.status', 'latestNotification.notification_type_id', 'notifications.status', 'notifications.notification_type_id'];
     }
 
     public function searchableBy(): array
     {
-        return ['request_code', 'applicant_name', 'nif', 'phone'];
+        return ['request_number', 'request_code', 'applicant_name', 'nif', 'phone'];
     }
 
     public function sortableBy(): array
     {
-        return ['id', 'request_code', 'applicant_name', 'submitted_at', 'created_at'];
+        return ['id', 'request_number', 'request_code', 'applicant_name', 'submitted_at', 'created_at'];
     }
 
     public function includes(): array

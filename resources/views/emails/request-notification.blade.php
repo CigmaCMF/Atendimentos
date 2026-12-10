@@ -7,4 +7,4 @@
 {!! $signature['body'] !!}
 <img width="{{ $signature['image_width'] }}" style="display:block;width:{{ $signature['image_width'] }}px;max-width:100%;height:auto;margin:0" alt="Assinatura · Município do Funchal" src="{{ ($preview ?? false) ? $signatureImage : $message->embed($signaturePath) }}">
 </td></tr>
-<tr><td align="center" style="padding:12px;font-size:12px;color:#64748b">{{ date('Y') }} © DSI · Município do Funchal</td></tr></table></td></tr></table></body></html>
+<tr><td align="center" style="padding:12px;font-size:12px;color:#64748b">{{ date('Y') }} © Município do Funchal</td></tr></table></td></tr></table></body></html>

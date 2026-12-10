@@ -169,6 +169,22 @@ class AgendaApiTest extends TestCase
         $this->assertDatabaseMissing('application_settings', ['key' => 'apiToken']);
     }
 
+    public function test_the_reception_channel_is_stored_with_the_request_and_its_options_are_set_by_administrators(): void
+    {
+        $this->travelTo('2026-10-22 10:00:00');
+        $this->actingAs($this->staff());
+        $this->send([$this->hold('channel')])->assertOk();
+        $this->send([['type' => 'update', 'id' => 'channel', 'version' => 1, 'data' => ['codigo' => 'Pedido', 'canal' => 'Telefone', 'conditions_informed' => true] + array_diff_key($this->fields(), ['codigo' => true])]])
+            ->assertOk()->assertJsonPath('data.0.canal', 'Telefone')->assertJsonPath('data.0.codigoFA', '');
+        $this->assertDatabaseHas('service_requests', ['applicant_name' => 'Applicant', 'reception_channel' => 'Telefone', 'request_code' => null]);
+        $this->patchJson('/api/app/settings', ['changes' => ['canais' => ['Telefone', 'Funchal Alerta']], 'versions' => []])->assertForbidden();
+
+        $this->actingAs($this->administrator());
+        $this->patchJson('/api/app/settings', ['changes' => ['canais' => ['Telefone', 'Telefone']], 'versions' => []])->assertUnprocessable();
+        $this->patchJson('/api/app/settings', ['changes' => ['canais' => ['Telefone', 'Presencial', 'Funchal Alerta']], 'versions' => []])
+            ->assertOk()->assertJsonPath('config.canais', ['Telefone', 'Presencial', 'Funchal Alerta']);
+    }
+
     public function test_configuration_versions_prevent_silent_overwrites(): void
     {
         $this->actingAs($this->administrator());
@@ -217,17 +233,37 @@ class AgendaApiTest extends TestCase
         $this->deleteJson('/api/documents/'.$id)->assertForbidden();
     }
 
-    public function test_reservations_keep_their_hour_expiry_and_can_be_resumed_by_the_owner(): void
+    public function test_reservations_keep_their_expiry_and_can_be_resumed_by_the_owner(): void
     {
         $this->travelTo('2026-10-22 10:00:00');
         $this->actingAs($this->staff());
         $this->send([$this->hold('reservation')])->assertOk();
-        $reserved = $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 1, 'data' => ['codigo' => 'Reserva']]])->assertOk()->json('data.0');
+        $reserved = $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 1, 'data' => ['codigo' => 'Reserva', 'reservaNome' => 'Maria Silva', 'reservaContacto' => '912 345 678']]])->assertOk()->json('data.0');
         $this->travel(30)->minutes();
         $updated = $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 2, 'data' => []]])->assertOk()->json('data.0');
         $this->assertSame($reserved['ate'], $updated['ate']);
 
         $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 3, 'data' => ['codigo' => 'A agendar']]], 'owner-new-tab')->assertOk()->assertJsonPath('data.0.sid', 'owner-new-tab');
+    }
+
+    public function test_a_reservation_needs_a_name_and_contact_and_lasts_until_ten_pm_of_the_day_it_is_made(): void
+    {
+        $this->travelTo('2026-10-22 10:00:00');
+        $this->actingAs($this->staff());
+        $this->send([$this->hold('reservation')])->assertOk();
+        $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 1, 'data' => ['codigo' => 'Reserva']]])->assertUnprocessable()->assertJsonValidationErrors('reservaNome');
+        $reserved = $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 1, 'data' => ['codigo' => 'Reserva', 'reservaNome' => 'Maria Silva', 'reservaContacto' => '912 345 678']]])
+            ->assertOk()->assertJsonPath('data.0.reservaNome', 'Maria Silva')->assertJsonPath('data.0.reservaContacto', '912 345 678')->json('data.0');
+        $this->assertSame(now()->setTime(22, 0)->getTimestampMs(), $reserved['ate']);
+        $this->assertSame('', $this->getJson('/api/agenda/reservation')->assertOk()->json('data.motivo'));
+
+        $this->actingAs($this->staff());
+        $this->send([['type' => 'update', 'id' => 'reservation', 'version' => 2, 'data' => ['codigo' => 'A agendar']]], 'colleague')->assertOk();
+        $this->assertDatabaseHas('appointments', ['public_id' => 'reservation', 'type' => 'hold', 'resolution_reason' => '']);
+
+        $this->travelTo('2026-10-22 22:05:00');
+        $this->send([$this->hold('late')])->assertOk();
+        $this->send([['type' => 'update', 'id' => 'late', 'version' => 1, 'data' => ['codigo' => 'Reserva', 'reservaNome' => 'João', 'reservaContacto' => '291 000 000']]])->assertUnprocessable()->assertJsonValidationErrors('codigo');
     }
 
     public function test_tolerance_can_close_all_six_slots_and_blocks_public_availability(): void
@@ -244,6 +280,10 @@ class AgendaApiTest extends TestCase
 
         $this->getJson('/api/public/availability?month=2026-10')->assertOk()->assertJsonMissing(['date' => '2026-10-26']);
         $this->send([$this->hold('blocked')])->assertConflict();
+
+        /* a Lista da Agenda não mostra as tolerâncias de ponto (nem nas contagens por estado) */
+        $this->getJson('/api/agenda?list=1')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonMissingPath('meta.states.Tolerância');
+        $this->getJson('/api/agenda?from=2026-10-26&to=2026-10-26')->assertOk()->assertJsonPath('meta.total', 6);
     }
 
     public function test_validation_requires_a_reason_for_failed_service_and_can_be_cleared(): void
@@ -259,6 +299,20 @@ class AgendaApiTest extends TestCase
         $this->send([['type' => 'update', 'id' => 'validation', 'version' => 3, 'data' => ['servico' => '', 'motivo' => '']]])->assertOk();
 
         $this->assertDatabaseHas('appointments', ['public_id' => 'validation', 'status' => 'confirmed']);
+    }
+
+    public function test_completed_service_keeps_the_work_order_number(): void
+    {
+        $this->travelTo('2026-10-22 10:00:00');
+        $this->actingAs($this->staff());
+        $this->send([$this->hold('ordem')])->assertOk();
+        $this->send([['type' => 'update', 'id' => 'ordem', 'version' => 1, 'data' => $this->fields()]])->assertOk();
+        $this->travelTo('2026-10-26 10:00:00');
+        $this->send([['type' => 'update', 'id' => 'ordem', 'version' => 2, 'data' => ['servico' => 'Sim', 'ordemTrabalho' => ' OT-2026/123 ']]])->assertOk();
+
+        $this->assertDatabaseHas('appointments', ['public_id' => 'ordem', 'status' => 'completed', 'work_order_number' => 'OT-2026/123']);
+        $this->getJson('/api/agenda?from=2026-10-01&to=2026-10-31&calendar=1')->assertOk()->assertJsonFragment(['id' => 'ordem', 'ordemTrabalho' => 'OT-2026/123']);
+        $this->send([['type' => 'update', 'id' => 'ordem', 'version' => 3, 'data' => ['ordemTrabalho' => str_repeat('9', 41)]]])->assertUnprocessable();
     }
 
     public function test_edit_lease_prevents_another_operator_overwriting_the_record(): void
@@ -289,6 +343,23 @@ class AgendaApiTest extends TestCase
         $this->postJson('/api/app/import', $body)->assertOk()->assertJsonPath('result.imported.maintained', 1);
 
         $this->getJson('/api/agenda/123')->assertOk()->assertJsonPath('data.nome', 'Edited after import');
+    }
+
+    public function test_access_rows_with_long_text_in_the_code_field_are_imported_with_the_text_kept_in_the_notes(): void
+    {
+        $this->travelTo('2026-10-22 10:00:00');
+        $this->actingAs($this->administrator());
+        $long = 'FNC-2998643-26 munícipe voltou a ligar a pedir para acrescentar mais objetos ao pedido já registado';
+        $rows = [
+            ['id' => 501, 'data' => '2026-10-26', 'horario' => '08:00 - 09:00', ...$this->fields(), 'codigo' => $long, 'obs' => 'Prédio sem elevador'],
+            ['id' => 502, 'data' => '2026-10-26', 'horario' => '09:00 - 10:00', ...$this->fields(), 'codigo' => str_repeat('Pedido feito ao balcão. ', 5)],
+        ];
+
+        $this->postJson('/api/app/import', ['resource' => 'agend', 'mode' => 'upsert', 'dados' => ['agend' => $rows]])->assertOk();
+
+        $this->getJson('/api/agenda/501')->assertOk()->assertJsonPath('data.codigoFA', 'FNC-2998643-26')
+            ->assertJsonPath('data.obs', "Prédio sem elevador\nCódigo no Access: ".$long);
+        $this->getJson('/api/agenda/502')->assertOk()->assertJsonPath('data.codigoFA', '');
     }
 
     public function test_invalid_replacement_import_rolls_back_the_existing_records(): void
@@ -424,7 +495,7 @@ class AgendaApiTest extends TestCase
         $this->travel(121)->seconds();
         $this->postJson('/api/entities/search', ['nif' => '500792771'])->assertOk();
         Http::assertSentCount(5);
-        $this->get('/')->assertOk()->assertDontSee('oauth-test-secret')->assertDontSee('issued-token');
+        $this->get('/remocao-pedido')->assertOk()->assertDontSee('oauth-test-secret')->assertDontSee('issued-token');
     }
 
     public function test_entities_client_renews_a_rejected_token_and_retries_search_once(): void
@@ -477,5 +548,37 @@ class AgendaApiTest extends TestCase
         ]);
         $this->postJson('/api/entities/search', ['nif' => '500792771'])->assertStatus(502)->assertSee('401');
         Http::assertSentCount(4);
+    }
+
+    public function test_operators_add_waste_types_to_the_shared_list_and_administrators_edit_it_in_settings(): void
+    {
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'estendal'])
+            ->assertOk()->assertJsonPath('nome', 'Estendal')->assertJsonFragment(['Sofá']);
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'ESTENDAL'])->assertOk()->assertJsonPath('nome', 'Estendal');
+        $list = json_decode((string) DB::table('application_settings')->where('key', 'residuos')->value('value'), true);
+        $this->assertSame(1, count(array_filter($list, fn ($item) => $item === 'Estendal')));
+        $this->actingAs($this->staff())->patchJson('/api/app/settings', ['changes' => ['residuos' => ['Sofá']], 'versions' => []])->assertForbidden();
+    }
+
+    public function test_waste_types_are_added_one_at_a_time_without_quantities(): void
+    {
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => '2 x cadeira de praia'])
+            ->assertOk()->assertJsonPath('nome', 'Cadeira de praia');
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => '1 mala, 1 televisão e 1 mesa'])->assertStatus(422);
+        $list = json_decode((string) DB::table('application_settings')->where('key', 'residuos')->value('value'), true);
+        $this->assertContains('Cadeira de praia', $list);
+        $this->assertSame([], array_values(array_filter($list, fn ($item) => str_contains((string) $item, ','))));
+    }
+
+    public function test_sentences_are_refused_and_items_added_by_operators_stay_for_review(): void
+    {
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'pedido de recolha de lixo para municipe'])->assertStatus(422);
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'Frigorífico avariado na cozinha do rés'])->assertStatus(422);
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'Mesa 2'])->assertStatus(422);
+        $this->actingAs($this->staff())->postJson('/api/app/waste-types', ['nome' => 'Desumidificador'])->assertOk()->assertJsonPath('config.residuosRever', ['Desumidificador']);
+        $admin = $this->administrator();
+        $versions = $this->actingAs($admin)->postJson('/api/app/waste-types', ['nome' => 'Estendal'])->assertOk()->assertJsonPath('config.residuosRever', ['Desumidificador'])->json('versions');
+        $this->actingAs($admin)->patchJson('/api/app/settings', ['changes' => ['residuosRever' => []], 'versions' => $versions])->assertOk();
+        $this->assertSame([], json_decode((string) DB::table('application_settings')->where('key', 'residuosRever')->value('value'), true));
     }
 }

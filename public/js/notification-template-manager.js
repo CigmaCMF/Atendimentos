@@ -16,7 +16,7 @@ const CigmaTemplateManager = {
       const blank = () => ({id: null, name: '', event_type: 'information', subject: '', body: '', row_version: 1});
       const render = () => {
         box.innerHTML = `<p>Crie modelos por tipo de notificação. Eliminar um modelo não altera mensagens já enviadas.</p>
-          <div class="row"><button class="btn" id="templateNew">Novo modelo</button>${email ? '<a class="btn" href="/horizon" target="_blank" rel="noopener">Fila de emails · Horizon</a>' : ''}</div>
+          <div class="row"><button class="btn" id="templateNew">Novo modelo</button>${email ? '<a class="btn" href="' + Api.webUrl('/horizon') + '" target="_blank" rel="noopener">Fila de emails · Horizon</a>' : ''}</div>
           ${templates.length ? `<div class="f mt12"><label for="templateSelect">Modelos guardados</label><select class="in" id="templateSelect">${!active?.id ? '<option value="">Novo modelo</option>' : ''}${templates.map(t => `<option value="${t.id}" ${active?.id === t.id ? 'selected' : ''}>${esc(t.name)} · ${esc(this.events[t.event_type] || t.event_type)}</option>`).join('')}</select></div>` : '<p class="hint">Sem modelos. Utilize “Novo modelo” para criar um.</p>'}
           ${active ? `<div class="fg mt12"><div class="f"><label for="templateName">Nome do modelo</label><input class="in" id="templateName" maxlength="100" value="${esc(active.name)}"></div><div class="f"><label for="templateEvent">Tipo de notificação</label><select class="in" id="templateEvent">${Object.entries(this.events).map(([code, name]) => `<option value="${code}" ${active.event_type === code ? 'selected' : ''}>${name}</option>`).join('')}</select></div></div>
           ${email ? `<div class="f mt12"><label for="templateSignature">Assinatura</label><select class="in" id="templateSignature"><option value="">Usar assinatura predefinida</option>${(result.signatures || []).map(signature => `<option value="${signature.id}" ${Number(active.email_signature_id) === signature.id ? 'selected' : ''}>${esc(signature.name)}</option>`).join('')}</select></div>` : ''}
@@ -66,7 +66,7 @@ const CigmaTemplateManager = {
           const m = modal({title: 'Testar envio de email', body: `
             <p>Modelo: <strong>${esc(template.name)}</strong></p>
             <p class="hint">As variáveis serão preenchidas com dados de exemplo. O email será enviado para o endereço indicado, com o assunto “[TESTE CIGMA]”, através da fila de emails.</p>
-            <div class="f mt12"><label for="templateTestRecipient">Email de destino</label><input class="in" id="templateTestRecipient" type="email" maxlength="255" value="${esc(result.test_recipient || '')}" required></div>`, actions: [
+            <div class="f mt12"><label for="templateTestRecipient">Email de destino</label><input class="in" id="templateTestRecipient" type="email" maxlength="255" value="" placeholder="nome@exemplo.pt" autocomplete="off" required></div>`, actions: [
               {label: 'Cancelar'},
               {label: 'Enviar teste', cls: 'pri', onClick: async close => {
                 const recipient = $('#templateTestRecipient', m.ov);

@@ -22,6 +22,8 @@ function composer() {
       controls['#notifyBody'] = {value: preview.body, parentElement: {hidden: false}};
       controls['#notifyRecipient'] = {value: preview.recipient, parentElement: {hidden: false}};
       controls['#notifyFields'] = {hidden: true};
+      controls['#notifyTemplateField'] = {hidden: false};
+      controls['#notifyTemplate'] = {value: ''};
       controls['#notifyExplanation'] = {};
       controls['#notifyLength'] = {};
       controls['.mf'] = {lastElementChild: {}};

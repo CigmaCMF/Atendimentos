@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cigma-readonly": {
+      "command": "docker",
+      "args": [
+        "exec", "-i", "int_remocao_pedido", "php", "artisan", "api:mcp",
+        "--url=http://127.0.0.1", "--no-interaction"
+      ]
+    }
+  }
+}

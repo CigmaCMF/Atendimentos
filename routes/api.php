@@ -1,23 +1,46 @@
 <?php
 
 use App\Http\Controllers\AgendaController;
+use App\Http\Controllers\ApiDocumentationController;
 use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\Auth\ClientSessionController;
+use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EmailPresentationController;
 use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\EntityLookupController;
+use App\Http\Controllers\GuiaoCidadaoController;
+use App\Http\Controllers\McpArtisanController;
 use App\Http\Controllers\PublicRequestController;
 use App\Http\Controllers\RequestNotificationController;
 use App\Http\Controllers\RequestSearchController;
 use App\Http\Controllers\SmsSubscriptionController;
 use App\Http\Controllers\SmsTemplateController;
 use App\Http\Controllers\SmsWebhookController;
+use App\Http\Middleware\AuthenticateMcpArtisan;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok']))
     ->name('api.health');
 
+Route::post('/mcp/artisan', McpArtisanController::class)->middleware(AuthenticateMcpArtisan::class)->name('api.mcp.artisan');
+Route::post('/auth/token', [ClientSessionController::class, 'store'])->middleware('throttle:10,1');
+Route::get('/docs', [ApiDocumentationController::class, 'show'])->name('api.docs');
+Route::middleware(['auth:sanctum', 'active', 'api.ability:app:access'])->group(function () {
+    Route::get('/auth/session', [ClientSessionController::class, 'show']);
+    Route::delete('/auth/session', [ClientSessionController::class, 'destroy']);
+});
+Route::middleware(['auth:sanctum', 'active', 'api.ability:inspection:read', 'throttle:60,1'])->prefix('inspection')->group(function () {
+    Route::get('/agenda', [AgendaController::class, 'index']);
+    Route::get('/statistics', [ApplicationController::class, 'statistics']);
+    Route::get('/schema', [ApiDocumentationController::class, 'schema']);
+});
+
 Route::post('/webhooks/sms', SmsWebhookController::class)->middleware('throttle:120,1')->name('api.sms.webhook');
+
+/* Guião de Apoio ao Cidadão: versão atual e gravação (validada com a palavra-passe de edição do guião) */
+Route::get('/guiao-cidadao/versao', [GuiaoCidadaoController::class, 'version'])->middleware('throttle:60,1');
+Route::post('/guiao-cidadao', [GuiaoCidadaoController::class, 'store'])->middleware('throttle:10,1');
 
 Route::get('/public/availability', [PublicRequestController::class, 'availability'])
     ->name('api.public.availability');
@@ -25,7 +48,7 @@ Route::post('/public/requests', [PublicRequestController::class, 'store'])
     ->middleware('throttle:10,1')
     ->name('api.public.requests.store');
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'api.ability:app:access'])->group(function () {
     Route::post('/entities/search', EntityLookupController::class)
         ->middleware('throttle:30,1')
         ->name('api.entities.search');
@@ -54,8 +77,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/app/sms/subscription', [SmsSubscriptionController::class, 'show']);
     Route::post('/app/sms/subscription', [SmsSubscriptionController::class, 'update'])->middleware('throttle:5,1');
     Route::get('/app/bootstrap', [ApplicationController::class, 'bootstrap']);
+    Route::get('/app/campaigns', [CampaignController::class, 'index']);
+    Route::post('/app/campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,1');
+    Route::post('/app/campaigns/{id}', [CampaignController::class, 'update'])->middleware('throttle:20,1');
+    Route::delete('/app/campaigns/{id}', [CampaignController::class, 'destroy'])->middleware('throttle:20,1');
+    Route::get('/app/campaigns/{id}/image', [CampaignController::class, 'image']);
     Route::get('/app/revision', [ApplicationController::class, 'revision']);
     Route::patch('/app/settings', [ApplicationController::class, 'configure']);
+    Route::post('/app/waste-types', [ApplicationController::class, 'wasteType']);
     Route::get('/app/resources/{resource}', [ApplicationController::class, 'resource']);
     Route::post('/app/resources/{resource}', [ApplicationController::class, 'mutate']);
     Route::get('/app/statistics', [ApplicationController::class, 'statistics']);

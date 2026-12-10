@@ -3,7 +3,11 @@
 const CigmaNotifications = {
   async offer(key, event = 'information', smsOnly = false) {
     try {
+      /* SMS desativado em Dados e configuração › Integrações: não é possível enviar SMS em nenhuma situação */
+      const smsAtivo = !!(typeof DB !== 'undefined' && DB.d?.config?.smsAtivo);
+      if (smsOnly && !smsAtivo) { toast('O envio de SMS está desativado.', 'warn'); return; }
       const preview = (await Api.get('/agenda/' + encodeURIComponent(key) + '/notifications/preview', {event})).data;
+      if (!smsAtivo) preview.types = preview.types.filter(type => type.code !== 'sms');
       if (smsOnly && !preview.types.some(type => type.code === 'sms')) { toast('O envio de SMS não está disponível.', 'warn'); return; }
       const idempotencyKey = crypto.randomUUID();
       const templates = preview.sms_templates || [];
