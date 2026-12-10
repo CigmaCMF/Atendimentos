@@ -58,6 +58,13 @@ return [
             'ignore_exceptions' => false,
         ],
 
+        'maintenance' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/commands.log'),
+            'level' => 'info',
+            'replace_placeholders' => true,
+        ],
+
         'single' => [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
